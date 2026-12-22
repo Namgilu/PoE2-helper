@@ -1,0 +1,131 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {nodeMods, gemMods, itemStats} from '../web/dps-mods.js'
+import {gearDraft} from '../web/gear-ui.js'
+
+const data=JSON.parse(readFileSync(new URL('../web/data/catalog.json',import.meta.url)))
+const bow=data.skills.find(s=>s.id==='Spiral_Volley')
+const spell=data.skills.find(s=>s.id==='Spark')
+const gem=(id,s=bow,opts={},level=20)=>gemMods([...data.supports,...data.spirits].find(g=>g.id===id),s,s.groups[0],level,opts)
+const node=(stats,s=bow,w=s.groups[0])=>nodeMods({stats},s,w)
+
+test('Korean weapon header is already local and global bonuses remain separate',()=>{
+ const r=itemStats('아이템 종류: 활\n물리 피해: 101-210 (강화)\n화염 피해: 20~37\n치명타 명중 확률: 7.25%\n초당 공격 횟수: 1.85\n--------\n물리 피해 129% 증가\n물리 피해 12~31 추가\n공격 속도 13% 증가\n치명타 확률 25% 증가\n공격 스킬의 원소 피해 48% 증가\n치명타 피해 보너스 +28%\n플레이어가 유발하는 피해를 주는 상태 이상의 강도 33% 증가',bow)
+ assert.equal(r.isWeapon,true)
+ assert.deepEqual(r.base,{phys:[101,210],fire:[20,37]})
+ assert.equal(r.rate,1.85)
+ assert.equal(r.crit,7.25)
+ assert.equal(r.mods.skipped.length,4)
+ assert.equal(r.mods.speed,undefined)
+ assert.equal(r.mods.phys,undefined)
+ assert.equal(r.mods.added,undefined)
+ assert.equal(r.mods.critInc,undefined)
+ assert.equal(r.mods.critBonus,28)
+ assert.equal(r.mods.elemental,48)
+ assert.equal(r.mods.ailments.poison.magnitude,33)
+})
+test('English weapons and unidentified or ambiguous data',()=>{
+ const r=itemStats('Item Class: Bows\nPhysical Damage: 20-45 (augmented)\nElemental Damage: 6-12, 2-30\nCritical Strike Chance: 9.3% (augmented)\nAttacks per Second: 1.4\n100% increased Physical Damage\n27% increased Critical Hit Chance\nAdds 6 to 12 Fire Damage\n15% increased Attack Speed\n+11% to Critical Damage Bonus',bow)
+ assert.equal(r.mods.critBonus,11)
+ assert.equal(r.mods.skipped.length,5)
+ assert.equal(r.rate,1.4)
+ assert.deepEqual(r.base,{phys:[20,45]})
+ assert.deepEqual(itemStats('Physical Damage: 30-20',bow).base,{})
+ assert.deepEqual(itemStats('Physical Damage: 20-30\nUnidentified',bow).base,{})
+ const wrong=itemStats('Item Class: Crossbows\nPhysical Damage: 20-30',bow)
+ assert.equal(wrong.incompatible,true)
+ assert.deepEqual(wrong.base,{})
+ assert.deepEqual(gearDraft(),{slot:'',current:'',candidate:''})
+})
+test('accessories add only matching damage, supported speed and critical scopes',()=>{
+ const text='아이템 종류: 반지\n공격 시 물리 피해 3~11 추가\nAdds 2 to 8 Physical Damage to Attacks\nAdds 1 to 11 Lightning Damage to Spells\n공격 속도 15% 증가\n시전 속도 10% 증가\n공격 피해의 치명타 피해 보너스 22% 증가\n주문 치명타 명중 확률 27% 증가\n주문 피해 30% 증폭\n화염 피해 17% 증가\n명중 시 20%의 확률로 중독 유발\n피해의 13%를 추가 화염 피해로 획득'
+ const r=itemStats(text,bow)
+ assert.equal(r.isWeapon,false)
+ assert.deepEqual(r.mods.added,{phys:[5,19]})
+ assert.equal(r.mods.speed,15)
+ assert.equal(r.mods.critBonusInc,22)
+ assert.equal(r.mods.critInc,undefined)
+ assert.equal(r.mods.fire,17)
+ assert.equal(r.mods.ailments.poison.chance,20)
+ assert.equal(r.mods.extra.fire,13)
+ const a=itemStats(text,spell).mods
+ assert.deepEqual(a.added,{lightning:[1,11]})
+ assert.equal(a.speed,10)
+ assert.equal(a.critInc,27)
+ assert.deepEqual(a.more,[30])
+})
+test('passive modifiers only apply with their weapon and skill; situational effects are skipped',()=>{
+ const m=node(['15% increased Damage with Bows','10% increased Damage with Crossbows','21% increased Attack Damage','12% increased Projectile Damage','32% increased damage while moving','17% increased Damage with Two Handed Weapons','16% increased Spell Damage','10% reduced Attack Speed','40% increased Projectile Speed','20% increased Elemental Damage with Attacks','12% increased Critical Damage Bonus for Attack Damage','Minions deal 10% increased Damage','Damage Penetrates 5% Lightning Resistance','Damage Penetrates 8% of Enemy Elemental Resistances','20% increased Magnitude of Poison you inflict','Accuracy Rating is Doubled Never deal Critical Hits'])
+ assert.equal(m.inc,65)
+ assert.equal(m.speed,-10)
+ assert.equal(m.elemental,20)
+ assert.equal(m.critBonusInc,12)
+ assert.equal(m.ailments.poison.magnitude,20)
+ assert.deepEqual(m.blocked,['crit'])
+ assert.deepEqual(m.pen,{fire:8,cold:8,lightning:13})
+ assert.equal(m.skipped.length,5)
+ assert.equal(node(['15% increased Damage with Bows'],spell).inc,undefined)
+})
+test('passive evidence follows the numeric effect despite localized stat order',()=>{
+ const m=nodeMods(data.nodes[42354],bow,'활')
+ assert.equal(m.phys,20)
+ assert.deepEqual(m.applied,['물리 피해 20% 증가'])
+ assert.match(m.skipped[0],/모래 원반/)
+ const changed=nodeMods({stats:['10% increased Physical Damage'],ko:['물리 피해 20% 증가']},bow,'활')
+ assert.deepEqual(changed.applied,['10% increased Physical Damage'])
+})
+test('catalog support multipliers, restrictions, cooldown and conditional exclusions',()=>{
+ assert.deepEqual(gem('Brutality_II').extra,{phys:30})
+ assert.deepEqual(gem('Brutality_II').moreByType,{elemental:[-50]})
+ assert.deepEqual(gem('Pure_Brutality').blocked.sort(),['chaos','cold','fire','lightning'])
+ assert.deepEqual(gem('Pure_Brutality').moreByType,{phys:[30]})
+ assert.equal(gem('Hourglass').cooldown,10)
+ assert.deepEqual(gem('Heft').maxPhysMore,[30])
+ assert.deepEqual(gem('Charge_Inhibitor').applied,[])
+ assert.deepEqual(gem('Chain_II').applied,[])
+ assert.deepEqual(gem('Hit_and_Run').applied,[])
+ assert.deepEqual(gem('Deadly_Poison_II').ailments.poison.magnitudeMore,[100])
+ assert.deepEqual(gem('Escalating_Poison').ailments.poison,{durationMore:[-20],stacks:1})
+ assert.deepEqual(gem('Controlled_Destruction',spell).blocked,['crit'])
+ assert.deepEqual(gem('Controlled_Destruction',spell).more,[30])
+ assert.deepEqual(gem('Considered_Casting',spell).speedMore,[-15])
+ assert.deepEqual(gem('Supercritical',spell).critMore,[-20])
+ assert.deepEqual(gem('Elemental_Focus',spell).blocked,['ignite'])
+ assert.deepEqual(gem('Elemental_Penetration',spell).pen,{fire:30,cold:30,lightning:30})
+})
+test('opt-in spirit effects use only the selected scenario and level',()=>{
+ for(const id of ['War_Banner','Charge_Regulation','Archmage','Attrition','Elemental_Conflux'])assert.deepEqual(gem(id).applied,[])
+ assert.equal(gem('War_Banner',bow,{banner:true}).speed,25)
+ assert.deepEqual(gem('War_Banner',bow,{banner:true}).more,[25])
+ assert.equal(gem('War_Banner',spell,{banner:true}).speed,undefined)
+ assert.equal(gem('Charge_Regulation',bow,{frenzy:true}).speed,19)
+ assert.equal(gem('Charge_Regulation',bow,{frenzy:true}).critInc,undefined)
+ assert.equal(gem('Charge_Regulation',bow,{power:true}).critInc,30)
+ assert.equal(gem('Charge_Regulation',bow,{power:true},1).critInc,20)
+ assert.equal(gem('Charge_Regulation',bow,{frenzy:true},1).speed,15)
+ assert.deepEqual(gem('Elemental_Conflux',spell,{conflux:'lightning'}).moreByType,{lightning:[59]})
+ assert.equal(gem('Archmage',spell,{maxMana:250}).extra.lightning,8)
+ assert.equal(gem('Archmage',bow,{maxMana:250}).extra,undefined)
+ assert.deepEqual(gem('Attrition',bow,{presence:15}).more,[7])
+ assert.deepEqual(gem('Attrition',bow,{presence:300}).more,[59])
+ const g={staticLines:['Supported Skills deal 12% less Damage'],modLines:[['Supported Skills have 12% increased Attack Speed'],['Supported Skills have 16% increased Attack Speed']],facts:['Supported Skills deal 12% less Damage']}
+ assert.deepEqual(gemMods(g,bow,'활',2).more,[-12])
+ assert.equal(gemMods(g,bow,'활',2).speed,16)
+ assert.equal(gemMods(g,bow,'활',3).speed,undefined)
+})
+test('all catalog modifiers resolve to finite values and classify every parsed passive line',()=>{
+ for(const s of [bow,spell]){
+  for(const n of Object.values(data.nodes)){
+   const m=nodeMods(n,s,s.groups[0])
+   assert.equal(m.applied.length+m.skipped.length,n.stats?.length||0)
+   assert.ok(!JSON.stringify(m).includes(':null'))
+  }
+  for(const g of [...data.supports,...data.spirits]){
+   const m=gemMods(g,s,s.groups[0],20)
+   assert.ok(m.applied.length+m.skipped.length>0,g.id)
+   assert.ok(!JSON.stringify(m).includes(':null'))
+  }
+ }
+})
+

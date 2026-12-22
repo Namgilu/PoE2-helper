@@ -1,0 +1,119 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestLocalApp(t *testing.T) {
+	const host = "127.0.0.1:12345"
+	const origin = "http://" + host
+	const token = "test-session"
+	path := filepath.Join(t.TempDir(), "profile.json")
+	h := app(host, token, path, new(atomic.Int64), func() {}, newUpdater(t.Context(), path))
+	call := func(method, url, body, key, from string, status int) string {
+		t.Helper()
+		r := httptest.NewRequest(method, url, strings.NewReader(body))
+		r.Header.Set("Origin", from)
+		r.Header.Set("X-Local-Session", key)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s gave %d, want %d", url, w.Code, status)
+		}
+		return w.Body.String()
+	}
+	if !strings.Contains(call("GET", origin+"/", "", "", "", 200), token) {
+		t.Fatal("missing session")
+	}
+	call("GET", "http://localhost:12345/", "", "", "", 403)
+	call("GET", origin+"/api/profile", "", "", "", 403)
+	call("POST", origin+"/api/quit", "{}", token, "https://example.org", 403)
+	call("POST", origin+"/api/ask", "{}", "wrong", origin, 403)
+	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","key":"should-never-be-saved"}`, token, origin, 400)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("unexpected file")
+	}
+	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","done":["Spark:0"],"saved":["Ice-Tipped_Arrows"]}`, token, origin, 204)
+	body := call("GET", origin+"/api/profile", "", token, origin, 200)
+	if !strings.Contains(body, "Spark:0") || strings.Contains(body, "key") {
+		t.Fatal(body)
+	}
+	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark"}`, token, origin, 204)
+	call("POST", origin+"/api/profile", `{"role":"Ranger","skill":"Spiral_Volley","build":{"branch":"Ranger1","focus":"boss","spirit":60,"supportIds":[],"spiritIds":["Wind_Dancer"],"spiritSupports":{"Wind_Dancer":["Blind_I"]}}}`, token, origin, 204)
+	body = call("GET", origin+"/api/profile", "", token, origin, 200)
+	for _, field := range []string{`"supportIds":[]`, `"Wind_Dancer":["Blind_I"]`, `"focus":"boss"`} {
+		if !strings.Contains(body, field) {
+			t.Fatal(body)
+		}
+	}
+	for _, bad := range []string{`"slots":6`, `"ascPoints":9`, `"reserved":-1`, `"supportIds":["a/b"]`, `"focus":"unknown"`, `"key":"not allowed"`, `"itemText":"not saved"`} {
+		call("POST", origin+"/api/profile", `{"role":"Ranger","skill":"Spiral_Volley","build":{`+bad+`}}`, token, origin, 400)
+	}
+	if got := call("GET", origin+"/api/profile", "", token, origin, 200); got != body {
+		t.Fatal("invalid save replaced current settings")
+	}
+	for _, url := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "gear-ui.js", "gear-plan.js", "gear-plan.css", "gem-planner.js", "skill-rules.js", "volley.js", "gem-ai.js", "gem-ai.css", "guide.js", "tree.js", "app.css", "mark.svg", "atlas.png", "data/catalog.json"} {
+		if call("GET", origin+"/"+url, "", "", "", 200) == "" {
+			t.Fatal(url)
+		}
+	}
+}
+
+func TestProviders(t *testing.T) {
+	responses := map[string]string{
+		"openai": `{"output":[{"type":"reasoning"},{"content":[{"type":"output_text","text":"답변"}]}]}`,
+		"claude": `{"content":[{"type":"thinking","text":"skip"},{"type":"text","text":"답변"}]}`,
+		"gemini": `{"choices":[{"message":{"content":"답변"}}]}`,
+		"ollama": `{"message":{"content":"답변"}}`,
+	}
+	for provider, sample := range responses {
+		t.Run(provider, func(t *testing.T) {
+			q := question{Provider: provider, Key: "secret", Question: "어떻게?", Model: "example", Guide: "번개 화살"}
+			req, err := requestFor(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(req.Body)
+			if strings.Contains(string(body), "secret") || !strings.Contains(string(body), "번개 화살") || !json.Valid(body) {
+				t.Fatal("body")
+			}
+			if provider == "ollama" {
+				if req.URL.Hostname() != "127.0.0.1" || req.Header.Get("Authorization") != "" || req.Header.Get("x-api-key") != "" {
+					t.Fatal("local endpoint")
+				}
+			} else if req.URL.Scheme != "https" {
+				t.Fatal("require https")
+			} else if provider == "claude" {
+				if req.Header.Get("x-api-key") != q.Key || req.Header.Get("anthropic-version") == "" {
+					t.Fatal("auth")
+				}
+			} else if req.Header.Get("Authorization") != "Bearer secret" {
+				t.Fatal("auth")
+			}
+			if answer(provider, strings.NewReader(sample)) != "답변" {
+				t.Fatal("response")
+			}
+			if answer(provider, strings.NewReader("{}")) != "" {
+				t.Fatal("empty response")
+			}
+		})
+	}
+	for _, bad := range []question{
+		{Provider: "other", Key: "key", Question: "test", Model: "m"},
+		{Provider: "openai", Question: "test", Model: "m"},
+		{Provider: "ollama", Question: strings.Repeat("a", 4000), Model: "m"},
+	} {
+		if _, err := requestFor(context.Background(), bad); err == nil {
+			t.Fatal("invalid request accepted")
+		}
+	}
+}

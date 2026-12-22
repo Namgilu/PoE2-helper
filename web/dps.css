@@ -1,0 +1,57 @@
+.dps-lab{padding:23px;scroll-margin-top:10px}
+.dps-lab p{margin-top:6px}
+.dps-lab .footrow{gap:12px;flex-wrap:wrap}
+.dps-lab h2{margin-bottom:4px}
+.dps-lab h3{margin:13px 0 6px}
+.dps-lab .footrow h3{margin:0}
+.dps-lab input:not([type=checkbox]),.dps-lab select{padding:8px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.dps-lab label{font-size:13px;min-width:0;color:var(--soft)}
+.dps-scenarios,.dps-tabs{display:flex;gap:4px;background:#0c131c;border:1px solid var(--line);border-radius:10px;padding:4px}
+.dps-scenarios button,.dps-tabs button{color:var(--dim);font-size:14px;border-radius:7px;padding:7px 13px}
+.dps-scenarios button[aria-pressed=true],.dps-tabs button[aria-pressed=true]{background:#1b383a;color:var(--mint)}
+.dps-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.dps-tabs button{padding:9px 4px;white-space:normal}
+.dps-metrics{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:12px;margin-top:17px}
+.dps-metrics>div{background:#0c141e;border-radius:11px;border:1px solid var(--line);padding:16px;min-width:0}
+.dps-metrics>div:first-child{background:linear-gradient(120deg,#143734,#0e212b);border-color:#2c5c59}
+.dps-metrics strong{display:block;color:var(--text);font:700 clamp(18px,2vw,26px)/1.6 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dps-metrics>div:first-child strong,.dps-lab .gain{color:var(--mint)}
+.dps-lab .loss{color:#ffae99}
+.dps-lab .dps-note{padding:12px 15px;border-left:3px solid var(--gold);background:#362b2060;color:#efce98;border-radius:5px;margin-top:13px;font-size:13px}
+.dps-bars{height:7px;background:#1e2936;display:flex;border-radius:8px;overflow:hidden;margin:14px 0 8px}
+.dps-bars meter{width:100%;height:6px}
+.dps-key{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.dps-key small{font-size:13px;color:var(--soft)}
+.dps-key i{font-style:normal;margin-right:5px}
+.dps-switches{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin:14px 0}
+.dps-switches button,.dps-lab .muted,.dps-lab .subtle{font-size:13px;white-space:normal}
+.dps-switches .muted{margin-left:auto}
+.dps-check{display:flex;align-items:center;gap:8px;cursor:pointer}
+.dps-check input{width:16px;height:16px;margin:0;accent-color:var(--mint);flex-shrink:0}
+.dps-pane{margin:19px 0}
+.dps-grid,.dps-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(147px,1fr));gap:10px 14px;margin:13px 0}
+.dps-types{grid-template-columns:repeat(5,minmax(0,1fr));align-items:start}
+.dps-types>div,.dps-effect{border:1px solid var(--line);border-radius:9px;padding:12px;background:#0e1620}
+.dps-types h3{margin:0;color:var(--gold);font-size:14px}
+.dps-types label,.dps-effect,.dps-effect small{margin-top:8px}
+.dps-effect small,.dps-explain p{font-size:13px}
+.dps-pane textarea{resize:vertical;min-height:136px}
+.dps-explain,.syn-row{border-top:1px solid var(--line);padding:13px 0 4px;margin-top:10px}
+.dps-explain summary{color:var(--soft);font-size:14px}
+.syn-row>div{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.syn-row b{font-size:14px}
+.syn-row p,.syn-row small{margin:4px 0;font-size:13px}
+.syn-row em{font-size:12px;color:var(--gold)}
+.syn-row.ok em{color:var(--mint)}
+.syn-row.warning em{color:#ffa68d}
+.dps-table{max-height:425px;overflow:auto;margin:12px 0}
+.dps-table table{margin:0;min-width:415px;font-size:14px;width:100%}
+.dps-table th,.dps-table td{white-space:normal;text-align:left;padding:9px 7px;vertical-align:top}
+.dps-table th{position:sticky;top:0;background:#192430}
+.dps-table td:last-child,.dps-table th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.dps-table td:first-child{min-width:92px}
+.dps-table td:last-child{white-space:nowrap}
+.dps-table .dps-current{background:#143330}
+@media(max-width:920px){.dps-types{grid-template-columns:repeat(3,minmax(0,1fr))}.dps-metrics{grid-template-columns:1fr 1fr}.dps-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:610px){.dps-lab{padding:13px}.dps-types,.dps-grid{grid-template-columns:1fr 1fr;gap:7px}.dps-metrics{gap:6px}.dps-metrics>div{padding:10px}.dps-tabs button{font-size:12px}.dps-switches .muted{margin:0}.dps-types>div{padding:8px}.dps-key{gap:2px 8px}.dps-lab h2{font-size:17px}}
+

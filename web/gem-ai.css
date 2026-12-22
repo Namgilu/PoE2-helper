@@ -1,0 +1,38 @@
+.gem-analysis{border:1px solid #2d474b;border-radius:13px;margin:16px 0;padding:16px 21px;background:linear-gradient(108deg,#122429,#111923 63%)}
+.gem-head,.gem-buttons,.gem-evidence,.gem-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.gem-head h2{font-size:17px;flex-wrap:wrap}
+.gem-head h2 svg,.gem-findings b,.gem-pick b svg,.gem-extra b svg{color:var(--mint)}
+.gem-head small,.gem-head p,.gem-pick small,.gem-extra small{color:var(--dim);font-weight:500;font-size:13px}
+.gem-head p{margin-top:3px}
+.gem-head>div:first-child{flex:1 1 350px;min-width:0}
+.gem-head small{min-width:0}
+.gem-buttons{gap:15px}
+.gem-analysis .loss{margin-top:8px}
+.gem-findings,.gem-picks,.gem-more{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.gem-findings,.gem-evidence{margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.gem-findings p,.gem-evidence p{font-size:14px;color:var(--soft);margin-top:4px}
+.gem-findings>div:last-child b,.gem-pick b,.gem-extra b{color:var(--gold)}
+.gem-title{margin:20px 0 10px}
+.gem-picks,.gem-more{grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.gem-analysis .note{margin-top:12px}
+.gem-pick,.gem-extra{display:block;white-space:normal;text-align:left;font-size:14px;font-weight:400;color:var(--soft);background:#0d151d;border:1px solid var(--line);border-radius:9px;padding:13px 16px;align-content:start}
+.gem-pick:hover,.gem-extra:hover{border-color:#5a998e}
+.gem-pick b,.gem-extra b{display:flex;align-items:center;font-size:16px;margin:2px 0 6px;gap:3px}
+.gem-pick em{white-space:normal;display:block;font-style:normal;font-size:13px;margin-top:7px;color:var(--dim)}
+.gem-picks+.gem-picks:not(:empty),.gem-more:not(:empty){margin-top:10px}
+.gem-extra{background:transparent}
+.gem-evidence{align-items:flex-start}
+.gem-evidence details{flex:1 1 240px;min-width:0;margin:0}
+.gem-facts ul{color:var(--soft);padding-left:20px;font-size:14px}
+.gem-check{display:flex;align-items:center;gap:9px;color:var(--text);font-size:14px;margin:15px 0}
+.gem-check input{width:17px;height:17px;flex:none;accent-color:var(--mint)}
+#gemSetup .footrow{margin-top:12px}
+#gemProblem:not(:empty){margin:10px 0;font-size:14px}
+@media(max-width:780px){.gem-findings{grid-template-columns:1fr}.gem-analysis{padding:14px}.gem-buttons{gap:12px}.gem-head h2{gap:6px}.gem-head h2 small{width:100%}}
+
+.volley-start small{color:var(--mint);font-size:12px}
+.volley-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.volley-links button{font-size:13px;gap:3px;color:var(--gold);border:1px solid var(--line);border-radius:7px;padding:4px 9px}
+.volley-links button:hover{border-color:var(--gold)}
+.volley .gem-title .note{margin-top:0}
+@media(max-width:600px){.volley .gem-buttons{width:100%;gap:8px}.volley .primary{font-size:13px;padding:9px}.volley-start{white-space:normal}}

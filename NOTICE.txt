@@ -1,0 +1,87 @@
+유배자 길잡이 | 비공식 개인 학습 도구
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+Path of Exile 2 and the underlying game data belong to Grinding Gear Games.
+https://www.pathofexile.com/developer/docs
+https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy
+
+GGG Passive Skill Tree | 1.0.0 preview
+https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18
+Base tree subset. Labels, links and coordinates are normalized. The application draws its own paths.
+
+PoE2DB | 한국어 명칭, 태그, 효과와 장비 옵션
+https://poe2db.tw/kr/Spirit_Gems
+https://poe2db.tw/kr/Modifiers
+https://poe2db.tw/kr/Skill_Gems
+https://poe2db.tw/kr/Support_Gems
+https://poe2db.tw/kr/Items
+https://poe2db.tw/kr/Unique_item
+https://poe2db.tw/kr/Keystone
+https://poe2db.tw/kr/Notable
+한국어 목록의 일부를 선별하여 표기를 정리하고 공개 데이터와 연결했습니다.
+PoE2DB wiki content © PoE2DB contributors. Where applicable, original and adapted wiki material is available under CC BY-NC-SA 3.0.
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+Game data and other separately owned material remain subject to the original rights.
+
+RePoE fork | version 1.0.0.5.3
+https://repoe-fork.github.io/poe2/
+https://github.com/repoe-fork/repoe/blob/master/LICENSE.md
+Skill names, levels, support references, resource costs, per-level primary damage and modifier tables, effect text including selected level 20 examples, base equipment and unique identities.
+
+MIT License
+
+Copyright (c) 2016 brather1ng
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+
+Contents of generated files (all files in the `data` directory) are owned
+by Grinding Gear Games and shall not be used or published without being in
+accordance with their terms of use.
+
+
+Built-in versions above identify the initial offline data. The public tree
+revision, RePoE version and acquisition date for refreshed data appear in the
+application's data sources panel. Updated data uses the same providers.
+
+캠페인 보상과 기본 제작 참고 자료 | 1.0 기준으로 요약한 수동 안내
+https://poe2db.tw/kr/Quest
+https://timesaver.gg/guides/poe-2/campaign-bonuses
+https://www.gamesnews.gg/guides/poe-2-leveling-guide-1-0-acts-permanent-buffs-passive-points
+https://poe2db.tw/kr/Crafting
+
+전직명과 젬 사용 예시, 캠페인 포인트 참고 자료
+https://poe2db.tw/kr/Ascendancy_class
+https://poe2db.tw/Toxic_Domain
+https://mgn.gg/poe2/passive-points-calculator
+
+DPS model references for the 1.0.0 data snapshot
+https://poe2db.tw/us/Damage_conversion
+https://poe2db.tw/us/Critical_Damage_Bonus
+https://poe2db.tw/us/Resistance_penetration
+https://poe2db.tw/us/Buff_Debuff_Magnitude
+https://poe2db.tw/us/Ignite
+https://poe2db.tw/kr/Toxic_Domain
+https://poe2db.tw/kr/Spiral_Volley
+https://poe2db.tw/Thrilling_Chase
+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/dev/src/Modules/Data.lua
+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/dev/src/Modules/CalcDefence.lua
+Calculations are independent estimates using user inputs. These resources do
+not validate any specific build or guarantee an in-game damage value.
