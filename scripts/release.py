@@ -7,6 +7,7 @@ root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 source = dist / 'ExileGuide-Source.zip'
 assets = ['*.go','go.mod','.gitignore','LICENSE','*.md','*.txt','preview.png','assets/*.png',
+          'docs/*.md','docs/images/*.png',
           'web/*','web/locales/**/*.js','web/locales/**/*.json','web/data/*.json','macos/*.swift','scripts/*.py','scripts/*.mjs',
           'scripts/*.cjs','scripts/snapshot.json']
 with zipfile.ZipFile(source,'w',compression=zipfile.ZIP_DEFLATED) as z:
