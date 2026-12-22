@@ -4,7 +4,7 @@ import WebKit
 private let appName = "유배자 길잡이"
 private let testing = CommandLine.arguments.contains("--self-test")
 
-private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     private let service = Process()
     private let lifetime = Pipe()
     private var window: NSWindow!
@@ -17,6 +17,23 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         setupMenu()
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        // Keep the one-use gesture in an isolated content world. A page
+        // script cannot forge it by posting a message or calling click().
+        let gesture = """
+        let expires = 0;
+        document.addEventListener('click', event => {
+            expires = event.isTrusted && event.target.closest?.('#volleySheet [data-volley-print]')
+                ? performance.now() + 1500 : 0;
+        }, true);
+        window.consumePrintGesture = () => {
+            const allowed = performance.now() < expires;
+            expires = 0;
+            return allowed;
+        };
+        """
+        config.userContentController.addUserScript(WKUserScript(source: gesture, injectionTime: .atDocumentStart,
+                                                                forMainFrameOnly: true, in: .defaultClient))
+        config.userContentController.add(self, name: "printVolley")
         view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
         let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 820)
@@ -92,7 +109,28 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
         stopping = true
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "printVolley")
         try? lifetime.fileHandleForWriting.close()
+    }
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        let source = message.frameInfo.securityOrigin
+        guard !testing, !stopping, message.name == "printVolley", message.body as? String == "print",
+              message.webView === view, message.frameInfo.isMainFrame, let origin = origin, view.url == origin,
+              source.protocol == origin.scheme, source.host == origin.host, source.port == origin.port else { return }
+        view.callAsyncJavaScript("return window.consumePrintGesture()", arguments: [:], in: nil, in: .defaultClient) { [weak self] result in
+            guard let self = self, case .success(let allowed) = result, allowed as? Bool == true,
+                  !self.stopping, self.view.url == origin, self.window.isKeyWindow,
+                  self.window.attachedSheet == nil else { return }
+            let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+            info.jobDisposition = .spool
+            info.horizontalPagination = .fit
+            info.verticalPagination = .automatic
+            info.isVerticallyCentered = false
+            let operation = self.view.printOperation(with: info)
+            operation.jobTitle = "나선 사격 공세 실측 기록"
+            operation.showsPrintPanel = true
+            operation.runModal(for: self.window, delegate: nil, didRun: nil, contextInfo: nil)
+        }
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
@@ -232,6 +270,21 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         setDps('measured',1500);
         click('[data-cmd=store]');
         if(!get('#dpsHistory tbody tr')) throw Error('DPS calibration');
+        if(typeof window.webkit?.messageHandlers?.printVolley?.postMessage !== 'function' ||
+           !get('#volleySheet [data-volley-print]')) throw Error('macOS print bridge');
+        const sheetInput = (selector,value) => {
+            const input = get('#volleySheet '+selector);
+            if(!input) throw Error('missing worksheet field '+selector);
+            input.value=value;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+        };
+        sheetInput('#hit0','80 120');
+        sheetInput('#hit1','300 340');
+        sheetInput('#hit3','550\\n570');
+        if(get('#volleySheet #ratio3')?.textContent.trim() !== '5.6배') throw Error('volley hit ratio');
+        sheetInput('#runs .damage','1000');
+        sheetInput('#runs .time','20');
+        if(get('#volleySheet #actual')?.textContent.trim() !== '50') throw Error('volley measured DPS');
         click('[data-scenario=boss]');
         if(get('#lab-focus').value!=='boss'||get('[data-dps=itemA]').value) throw Error('DPS scenario separation');
         click('footer [data-do=updates]');

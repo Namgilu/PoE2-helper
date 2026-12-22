@@ -90,7 +90,7 @@ func app(host, token, profilePath string, alive *atomic.Int64, quit func(), upda
 	static := http.FileServerFS(files)
 	updates.serve(mux)
 	mux.Handle("POST /api/gem-analysis", newGemStore(profilePath, updates))
-	for _, file := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "skill-rules.js", "gem-planner.js", "gear-plan.js", "gear-ui.js", "gear-plan.css", "volley.js", "gem-ai.js", "gem-ai.css", "gems.js", "gems.css", "guide.js", "tree.js", "tree-ui.js", "tree.css", "optimizer.js", "ascendancy.js", "planner.js", "planner-ui.js", "app.css", "planner.css", "atlas.png", "mark.svg"} {
+	for _, file := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "skill-rules.js", "gem-planner.js", "gear-plan.js", "gear-ui.js", "gear-plan.css", "volley.js", "gem-ai.js", "gem-ai.css", "gems.js", "gems.css", "guide.js", "tree.js", "tree-ui.js", "tree.css", "optimizer.js", "ascendancy.js", "planner.js", "planner-ui.js", "app.css", "planner.css", "atlas.png", "mark.svg"} {
 		mux.Handle("GET /"+file, static)
 	}
 	var lock sync.Mutex

@@ -61,7 +61,7 @@ func TestLocalApp(t *testing.T) {
 	if got := call("GET", origin+"/api/profile", "", token, origin, 200); got != body {
 		t.Fatal("invalid save replaced current settings")
 	}
-	for _, url := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "gear-ui.js", "gear-plan.js", "gear-plan.css", "gem-planner.js", "skill-rules.js", "volley.js", "gem-ai.js", "gem-ai.css", "guide.js", "tree.js", "app.css", "mark.svg", "atlas.png", "data/catalog.json"} {
+	for _, url := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "gear-ui.js", "gear-plan.js", "gear-plan.css", "gem-planner.js", "skill-rules.js", "volley.js", "gem-ai.js", "gem-ai.css", "guide.js", "tree.js", "app.css", "mark.svg", "atlas.png", "data/catalog.json"} {
 		if call("GET", origin+"/"+url, "", "", "", 200) == "" {
 			t.Fatal(url)
 		}

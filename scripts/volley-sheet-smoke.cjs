@@ -1,0 +1,231 @@
+// Use a temporary app instance with a fresh profile. All numbers in this
+// interaction test are synthetic and are discarded when the tab reloads.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+
+;(async()=>{
+ const url=process.argv[2]
+ assert.match(url||'',/^http:\/\/127\.0\.0\.1:\d+\/$/,'Pass the temporary local app URL')
+ fs.mkdirSync('.cache',{recursive:true})
+ const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',headless:true})
+ const desktop={width:1360,height:930}
+ const p=await browser.newPage({viewport:desktop})
+ p.setDefaultTimeout(5000)
+ const errors=[],calls=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url())})
+ // Do not send any data to outside sites or the app's AI endpoints.
+ await p.route('**/*',route=>{
+  const target=route.request().url()
+  if(!target.startsWith(url)||/\/api\/(?:ask|gem-analysis)(?:[/?]|$)/.test(target)){
+   calls.push(target)
+   return route.abort()
+  }
+  return route.continue()
+ })
+ // Observe print without opening a system dialog. Test real print media
+ // below, including the beforeprint and afterprint lifecycle.
+ await p.addInitScript(()=>{
+  window.sheetPrintCalls=0
+  window.print=()=>{
+   window.sheetPrintCalls++
+   window.dispatchEvent(new Event('beforeprint'))
+   const sheet=document.querySelector('#volleySheet')
+   window.sheetPrintCopy=[...sheet.querySelectorAll('.paper')].map(el=>el.textContent).join(' ')
+  }
+ })
+ const click=sel=>p.locator(sel).first().click()
+ const tab=id=>click('.lab-tabs [data-guide="'+id+'"]')
+ const pane=id=>click('[data-dps-tab="'+id+'"]')
+ const pick=async id=>{await click('[data-do=pick]');await click('[data-select="'+id+'"]')}
+ const root=p.locator('#volleySheet')
+ const at=selector=>root.locator(selector)
+ const read=async selector=>(await at(selector).textContent()).trim()
+ const fill=(selector,text)=>at(selector).fill(String(text))
+ const number=text=>{
+  assert.match(text,/\d/,'Expected a numeric result, got '+text)
+  return Number(text.replace(/,/g,'').replace(/−/g,'-').match(/[+-]?\d+(?:\.\d+)?/)[0])
+ }
+ const equals=async(selector,n)=>assert.equal(number(await read(selector)),n,selector)
+ const empty=async selector=>assert.doesNotMatch(await read(selector),/\d|Infinity|NaN/,selector)
+ const shots=async()=>{
+  await pane('test')
+  await root.waitFor()
+  assert.equal(await root.count(),1)
+ }
+ const run=async(i,damage,seconds)=>{
+  await at('#runs .damage').nth(i).fill(String(damage))
+  await at('#runs .time').nth(i).fill(String(seconds))
+ }
+ const history=()=>p.locator('#dpsHistory tbody tr').count()
+ const overflow=async()=>{
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflows')
+  assert.ok(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'record sheet overflows')
+ }
+ const shot=async(name,locator)=>{
+  await locator.evaluate(el=>el.scrollIntoView({block:'start'}))
+  await p.mouse.move(4,4)
+  await p.waitForTimeout(130)
+  await p.screenshot({path:'.cache/'+name+'.png'})
+ }
+ try{
+  await p.goto(url)
+  await p.waitForSelector('.lab-tabs')
+  await pick('Spiral_Volley')
+  await tab('dps')
+  await p.selectOption('#dpsLevel','20')
+  await click('[data-cmd=example]')
+  const baseline=number(await p.innerText('#dpsTotal'))
+  assert.ok(baseline>0)
+  await click('#openVolleySheet')
+  await root.waitFor()
+  await shots()
+  await overflow()
+  await empty('#mean0')
+  await empty('#actual')
+  await empty('#error')
+  await at('#useEstimate').click()
+  const copied=number(await at('#estimate').inputValue())
+  assert.ok(Math.abs(copied-baseline)<.011,`copied ${copied}, expected ${baseline}`)
+
+  // The existing one-off comparison remains independent of the worksheet.
+  await p.fill('[data-dps=measured]','400')
+  assert.match(await p.innerText('#dpsMeasured'),/오차율/)
+  await click('[data-cmd=store]')
+  assert.equal(await history(),1)
+  await fill('#context','연습 기록 · 장비와 젬 고정')
+  await fill('#enemy','가상 대상 A')
+  await fill('#hit1','300 340')
+  await empty('#ratio3')
+  await fill('#hit3','550\n570')
+  await empty('#ratio3')
+  await fill('#hit0','80 120')
+  await equals('#mean0',100)
+  await equals('#ratio3',5.6)
+  await equals('#gap1',0)
+  await fill('#hit1','352')
+  await equals('#gap1',10)
+  await fill('#hit1','300 340')
+  await fill('#hit0','80 잘못된값 120')
+  assert.ok((await read('#bad0')).length>0,'invalid hits must not be silently skipped')
+  await empty('#mean0')
+  await empty('#ratio3')
+  await fill('#hit0','0')
+  await empty('#ratio3')
+  await fill('#hit0','80 120')
+  await equals('#ratio3',5.6)
+  await shot('volley-sheet',root)
+
+  // 1000/5 and 1500/15 give an aggregate 2500/20, not the
+  // arithmetic mean of the two per-run rates.
+  const count=await at('#runs .damage').count()
+  assert.ok(count>=1)
+  await at('#add').click()
+  assert.equal(await at('#runs .damage').count(),count+1)
+  await fill('#estimate','150')
+  await run(0,1000,5)
+  await run(1,1500,15)
+  await equals('#actual',125)
+  await equals('#error',20)
+  assert.match(await read('#error'),/\+/)
+  await fill('#estimate','100')
+  await equals('#error',-20)
+  await run(1,1500,0)
+  await equals('#actual',200)
+  await run(1,'','')
+  await run(0,0,5)
+  await empty('#error')
+  await run(0,1000,5)
+  await run(1,1500,15)
+  await equals('#actual',125)
+  await shot('volley-runs',at('#estimate'))
+  assert.equal(await history(),1)
+  assert.equal(await p.inputValue('[data-dps=measured]'),'400')
+  assert.equal(number(await p.innerText('#dpsTotal')),baseline)
+
+  await pane('base')
+  await shots()
+  await equals('#ratio3',5.6)
+  await tab('support')
+  await tab('dps')
+  await shots()
+  await equals('#actual',125)
+  assert.equal(await at('#enemy').inputValue(),'가상 대상 A')
+  await p.selectOption('#dpsLevel','19')
+  await shots()
+  await empty('#mean0')
+  await empty('#actual')
+  await p.selectOption('#dpsLevel','20')
+  await shots()
+  await equals('#mean0',100)
+  await equals('#actual',125)
+  await click('[data-scenario=boss]')
+  await shots()
+  assert.equal(await at('#hit0').inputValue(),'')
+  await empty('#actual')
+  await fill('#hit0','777')
+  await click('[data-scenario=map]')
+  await shots()
+  await equals('#mean0',100)
+  await equals('#actual',125)
+
+  // Confirm the button invokes printing and exposes text mirrors for long
+  // values in the printed layout. The PDF stays in memory.
+  await at('#print').click()
+  await p.waitForFunction(()=>window.sheetPrintCalls===1)
+  await p.emulateMedia({media:'print'})
+  assert.ok(await root.isVisible())
+  const paper=await p.evaluate(()=>window.sheetPrintCopy)
+  assert.match(paper,/가상 대상 A/)
+  assert.match(paper,/550\s+570/)
+  assert.ok(await at('.paper').first().isVisible(),'print mirrors must be visible')
+  assert.equal(await at('button:visible').count(),0)
+  assert.equal(await p.locator('[data-dps=measured]').isVisible(),false)
+  assert.ok((await p.pdf({format:'A4',printBackground:true})).length>1000)
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')))
+  await p.emulateMedia({media:'screen'})
+  await equals('#actual',125)
+  await p.setViewportSize({width:420,height:880})
+  await overflow()
+  await at('#reset').click()
+  await at('#cancelReset').click()
+  await equals('#actual',125)
+  await at('#reset').click()
+  await at('#confirmReset').click()
+  await empty('#mean0')
+  await empty('#actual')
+  assert.equal(await at('#context').inputValue(),'')
+  assert.equal(await at('#enemy').inputValue(),'')
+  assert.equal(await history(),1)
+  await overflow()
+  await p.setViewportSize(desktop)
+  await click('[data-scenario=boss]')
+  await shots()
+  await equals('#mean0',777)
+  await pick('Spark')
+  await tab('dps')
+  await pane('test')
+  assert.equal(await root.count(),0)
+  assert.ok(await p.locator('[data-dps=measured]').isVisible())
+  await p.reload()
+  await p.waitForSelector('.lab-tabs')
+  await pick('Spiral_Volley')
+  await tab('dps')
+  await shots()
+  if(await p.inputValue('#lab-focus')!=='boss'){
+   await click('[data-scenario=boss]')
+   await shots()
+  }
+  await empty('#mean0')
+  assert.deepEqual(calls,[])
+  assert.deepEqual(errors,[])
+  console.log('Integrated volley worksheet: ratios, weighted DPS, old records, scenarios, print, reset, mobile and offline checks passed')
+ }catch(error){
+  console.error(errors.slice(0,4),calls.slice(0,4))
+  throw error
+ }finally{
+  await click('footer [data-do=exit]').catch(()=>{})
+  await browser.close()
+ }
+})().catch(err=>{console.error(err);process.exitCode=1})

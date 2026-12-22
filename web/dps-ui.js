@@ -1,3 +1,4 @@
+import {mountVolleySheet} from './volley-sheet.js'
 import {chargeMods} from './charge-mods.js'
 import {inherentEffects} from './synergy.js'
 import {calculateDPS,channels,ailmentTypes,measure,changePct} from './dps.js'
@@ -50,6 +51,7 @@ function buildBase(info){
 
 export function makeDpsPanel(){
  const session=new Map()
+ const worksheets=new Map()
  let catalog
  return function mount(host,ctx){
   const {skill,data,profile,b,scenario,plan,audit,route,graph,icon,e,toast,heading}=ctx
@@ -60,7 +62,7 @@ export function makeDpsPanel(){
   const unsupported=skill.unreviewed||!['attack','spell'].includes(info.kind)
   const conditional=audit.conditions
   const charges=conditional.some(c=>c.perCharge||/^(power|frenzy)-used$/.test(c.id))
-  if(catalog!==data){session.clear();catalog=data}
+  if(catalog!==data){session.clear();worksheets.clear();catalog=data}
   const key=[skill.id,profile.role,b.weapon,scenario].join(':')
   const fresh=()=>({...buildBase(info),level,includeGems:true,includeTree:true,itemA:'',itemB:'',example:false,measureType:'total',history:[],view:'base'})
   if(!session.has(key)){
@@ -99,7 +101,7 @@ export function makeDpsPanel(){
    </div></div>
    <p class="note">${boss?'처치에 의존하는 연계를 제외합니다. 보스의 저항과 공격 기회를 입력하세요.':'일반 사냥도 적 한 명을 기준으로 비교합니다. 주변 적이나 연쇄 횟수는 곱하지 않습니다.'} 젬 선택과 목표는 전투별로 저장됩니다. 수치·장비 원문·실측 기록은 이 창에만 남습니다.</p>
    <div id="dpsOverview" aria-live="polite"></div>
-   <div class="dps-switches">${check('includeGems','선택한 젬 반영')}${route?check('includeTree',`현재 배분 ${route.normal.length} + ${route.extra.length}개 반영`):'<button class="subtle" data-cmd="route">패시브 배분하기 →</button>'}${exampleButton}<button class="subtle" data-cmd="reset">이 전투의 수치 초기화</button></div>
+   <div class="dps-switches">${check('includeGems','선택한 젬 반영')}${route?check('includeTree',`현재 배분 ${route.normal.length} + ${route.extra.length}개 반영`):'<button class="subtle" data-cmd="route">패시브 배분하기 →</button>'}${exampleButton}${projectileLimit?'<button class="muted" id="openVolleySheet">나선 사격 공세 실측 기록표</button>':''}<button class="subtle" data-cmd="reset">이 전투의 수치 초기화</button></div>
    <div class="dps-tabs">${entries(tabs).map(([id,title])=>`<button data-dps-tab="${id}">${title}</button>`).join('')}</div>
    ${pane('base',`<div class="footrow"><h3>${attack?'무기 표기 피해':'스킬 자체 피해'} · 보정 전</h3><button data-cmd="defaults" class="subtle">기본 수치 복원</button></div>
     <p class="note">${e(info.source||'수치 자료 확인 필요')} · ${attack?'무기 상단 피해를 입력하거나 장비 교체 탭에 붙여넣으세요.':'기본 주문의 레벨별 피해를 사용합니다.'} 이미 패시브와 장비가 반영된 합계는 중복 입력하지 마세요.</p>
@@ -137,7 +139,7 @@ export function makeDpsPanel(){
     <p>${route?'이미 배분한 지점은 해당 효과를 뺀 상태에서 더했을 때의 변화입니다.':'배분 전에는 추천 지점만 한 개씩 추가해 봅니다. 전체 경로는 패시브 배분에서 적용하세요.'} 미배분 지점은 현재 수치에 직접 더합니다. 연결 비용과 주변 노드는 고정합니다.</p>
     <div id="dpsRoutes"></div><label>노드 이름·효과 검색<input type="search" data-dps="filter" value="${e(x.filter||'')}" placeholder="예) 공격 속도"></label>
     <div id="dpsNodes"></div>`)}
-   ${pane('test',`<h3>게임에서 확인한 수치와 비교</h3>
+   ${pane('test',`${projectileLimit?'<section id="volleySheet" aria-label="나선 사격 공세 실측 기록표"></section>':''}<h3>게임에서 확인한 수치와 비교</h3>
     <p>같은 장비와 조건에서 같은 종류의 값을 비교하세요. 짧은 전투, 피해 면역 구간이나 다른 피해원이 섞이면 오차가 커집니다.</p>
     ${grid(`<label>비교 항목<select data-dps="measureType">${entries({total:'초당 총 피해',timed:'피해량과 경과 시간',direct:'명중 피해 DPS',mean:'명중 1회 평균',uses:'초당 사용 횟수'}).map(([k,v])=>`<option value="${k}" ${x.measureType===k?'selected':''}>${v}</option>`).join('')}</select></label>`+field('measured','게임 수치 또는 피해량','',1e15,.0001)+field('seconds','경과 시간(초)','',86400,.0001))}
     <div id="dpsMeasured"></div><button class="muted" data-cmd="store">비교 결과 기록</button><div id="dpsHistory"></div>
@@ -160,6 +162,17 @@ export function makeDpsPanel(){
    x.view=id
    for(const tab of all('[data-dps-tab]'))tab.setAttribute('aria-pressed',String(id===tab.dataset.dpsTab))
    for(const pane of all('[data-dps-pane]'))pane.hidden=pane.dataset.dpsPane!==id
+  }
+  let updateSheet
+  if(projectileLimit){
+   const sheetKey=key+':'+level
+   if(!worksheets.has(sheetKey))worksheets.set(sheetKey,{})
+   const root=$('#volleySheet')
+   updateSheet=mountVolleySheet(root,worksheets.get(sheetKey),{conditions:conditional,level,boss,build:data.meta.build,e})
+   $('#openVolleySheet').onclick=()=>{
+    enablePane('test')
+    root.scrollIntoView({block:'start'})
+   }
   }
   let lastRecord
   function renderResults(){
@@ -208,6 +221,7 @@ export function makeDpsPanel(){
     return calculateDPS(input,[...gems,...passives,item.mods],conditions)
    }
    const a=run(0),other=x.itemB.trim()?run(1):null
+   updateSheet?.(a.error?null:a.total,x.example)
    if($('#chargePreview'))$('#chargePreview').innerHTML=x.modelCharges?(a.charges>0?`<p>소모 ${a.charges}개 · 한도 ${a.limit}개 · 소모 보존 ${fmt(a.saved*100)}% · 충전당 효과 두 배 ${fmt(a.doubled*100)}% · ${a.supply==null?'수급 제한 없음':'예상 수급 초당 '+fmt(a.supply)+'개'}</p>`:'<small>격분 소모 조건과 기본 피해를 먼저 확인하세요.</small>'):''
    const warnings=unique([charged?'격분 충전 획득·보존·두 배 확률을 적용한 기대값입니다.':'',...(audit.warnings||[]),...(plan.warnings||[]),plan.remaining<0?'정신력 초과로 정신력 젬 효과는 계산에서 제외했습니다.':'',
     ...(!x.includeGems||plan.remaining<0?[]:buffs.flatMap(g=>g.supports.filter(v=>v.selected).map(v=>g.name+'에 연결한 '+v.name+'의 간접 효과는 제외했습니다.'))),

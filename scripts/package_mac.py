@@ -48,7 +48,7 @@ info = {
     "CFBundleName":"유배자 길잡이", "CFBundleDisplayName":"유배자 길잡이",
     "CFBundleExecutable":"ExileGuide", "CFBundleIdentifier":"local.exileguide.desktop",
     "CFBundlePackageType":"APPL", "CFBundleIconFile":"AppIcon",
-    "CFBundleShortVersionString":"0.6.0", "CFBundleVersion":"7",
+    "CFBundleShortVersionString":"0.6.1", "CFBundleVersion":"8",
     "CFBundleDevelopmentRegion":"ko", "CFBundleLocalizations":["ko"],
     "NSHighResolutionCapable":True, "LSMinimumSystemVersion":"13.0",
     "NSAppTransportSecurity":{"NSAllowsLocalNetworking":True},
