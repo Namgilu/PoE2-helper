@@ -46,6 +46,7 @@ type gem struct {
 	Tier           int              `json:"tier"`
 	Tags           []string         `json:"tags"`
 	Color          string           `json:"color"`
+	DescEn         string           `json:"descEn,omitempty"`
 	Desc           string           `json:"desc"`
 	Groups         []string         `json:"groups,omitempty"`
 	Supports       []string         `json:"supports"`
@@ -147,12 +148,13 @@ type rawGem struct {
 		Name  string `json:"display_name"`
 		State string `json:"release_state"`
 	} `json:"base_item"`
-	Color    string
-	Tier     int      `json:"crafting_level"`
-	Kind     string   `json:"gem_type"`
-	Types    []string `json:"crafting_types"`
-	Supports []string `json:"recommended_supports"`
-	Effects  []string `json:"grants_skills"`
+	Color       string
+	Tier        int      `json:"crafting_level"`
+	Kind        string   `json:"gem_type"`
+	Types       []string `json:"crafting_types"`
+	Supports    []string `json:"recommended_supports"`
+	Effects     []string `json:"grants_skills"`
+	SupportText string   `json:"support_text"`
 }
 type effectText struct {
 	Lines  map[string]string `json:"stat_text"`
@@ -214,6 +216,14 @@ func (f effect) addFacts(x *gem, secondary bool) {
 			add(heading+"젬 20레벨 예시 · ", example[key])
 		}
 	}
+}
+
+func englishDescription(raw string) string {
+	text := strings.Join(strings.Fields(passiveTag.ReplaceAllString(raw, "$1")), " ")
+	if len(text) > 4000 || strings.ContainsAny(text, "<>") {
+		return ""
+	}
+	return text
 }
 
 func (f effect) costs() map[string][]int {
@@ -307,6 +317,7 @@ func (in inputs) gems(out *catalog) error {
 				continue
 			}
 			if mode == "support" {
+				x.DescEn = englishDescription(g.SupportText)
 				if err := applySupportData(&x, g, effects); err != nil {
 					return err
 				}
@@ -333,6 +344,7 @@ func (in inputs) gems(out *catalog) error {
 						return fmt.Errorf("젬 효과 누락 · %s", id)
 					}
 					if idx == 0 {
+						x.DescEn = englishDescription(f.Active.Description)
 						f.addLevelData(&x, mode == "active", false, len(g.Effects) > 1)
 						x.Costs = f.costs()
 						if mode == "spirit" {

@@ -1,3 +1,4 @@
+import {localize} from './locale.js'
 const names = {'Skill Speed':'스킬 속도','Projectile Speed':'투사체 속도','Mark Effect':'징표 효과','Frenzy Charge Duration':'격분 충전 지속시간','Critical Damage':'치명타 피해','Attack Area Damage':'공격 범위 피해','Area Damage':'범위 피해','Damage with Bows':'활 사용 시 피해','Damage':'피해','Critical Damage Bonus with Bows':'활 사용 시 치명타 피해 보너스','Critical Damage Bonus for Attack Damage':'공격 치명타 피해 보너스','Projectile Damage':'투사체 피해','Attack Damage':'공격 피해','Attack Speed':'공격 속도','Cast Speed':'시전 속도','Attribute':'능력치','Evasion':'회피','Evasion Rating':'회피','Armour':'방어도','Energy Shield':'에너지 보호막','Spell Damage':'주문 피해','Mana Regeneration':'마나 재생','Mana':'마나','Minion Damage':'소환수 피해','Lightning Damage':'번개 피해','Fire Damage':'화염 피해','Cold Damage':'냉기 피해','Elemental Damage':'원소 피해','Chaos Damage':'카오스 피해','Physical Damage':'물리 피해','Melee Damage':'근접 피해','Accuracy':'정확도','Jewel Socket':'주얼 슬롯','Area of Effect':'효과 범위','Critical Hit Chance':'치명타 명중 확률','Critical Damage Bonus':'치명타 피해 보너스','Life Regeneration':'생명력 재생','Life':'생명력','Strength':'힘','Dexterity':'민첩','Intelligence':'지능','Stun Buildup':'기절 축적','Evasion and Energy Shield':'회피 및 에너지 보호막','Armour and Evasion':'방어도 및 회피'}
 export const nodeName=n=>n.kind==='start'?'시작점':n.name||names[n.en]||n.en
 export const nodeStats=n=>n.ko||(!n.stats.length&&n.choices?['선택 가능한 효과 '+n.choices.length+'개']:n.stats).map(s=>{
@@ -66,10 +67,10 @@ export function drawTree(canvas,g,selected,onPick,allocation=null){
     if(g.asc&&id!==selected&&id!==g.start&&big){
      ctx.save();ctx.textAlign='center';ctx.font='600 11px sans-serif'
      ctx.lineWidth=4;ctx.strokeStyle='#09121c';ctx.fillStyle=color
-     const name=nodeName(n),px=Math.min(w-52,Math.max(52,x))
+     const name=localize(nodeName(n)),px=Math.min(w-52,Math.max(52,x))
      ctx.strokeText(name,px,y+30,101);ctx.fillText(name,px,y+30,101);ctx.restore();continue
     }
-    const label=nodeName(n)
+    const label=localize(nodeName(n))
     ctx.font='bold 13px sans-serif'
     const size=ctx.measureText(label).width+18,px=Math.max(4,Math.min(w-size-4,x-size/2)),py=y<45?y+20:y-44
     ctx.fillStyle='#0a151def';ctx.fillRect(px,py,size,25)
@@ -110,5 +111,6 @@ export function drawTree(canvas,g,selected,onPick,allocation=null){
   canvas.width=w*ratio;canvas.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);reset()
  })
  observer.observe(canvas)
- return ()=>observer.disconnect()
+ window.addEventListener('localechange',draw)
+ return ()=>{observer.disconnect();window.removeEventListener('localechange',draw)}
 }

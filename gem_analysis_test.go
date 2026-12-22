@@ -195,6 +195,24 @@ func TestGemAnalysisStorage(t *testing.T) {
 	if count != 4 {
 		t.Fatal("unexpected number of provider calls", count)
 	}
+	q.Language = "ko"
+	if !call("inspect", 200).Reused {
+		t.Fatal("lost legacy Korean report")
+	}
+	q.Language = "en"
+	if call("inspect", 200).Record != nil || count != 4 {
+		t.Fatal("must not request or reuse a Korean report when switching")
+	}
+	if result := call("run", 200); !result.Saved || result.Reused || count != 5 || !call("inspect", 200).Reused {
+		t.Fatal("English report was not cached separately")
+	}
+	call("remove", 200)
+	q.Language = "invalid"
+	call("inspect", 400)
+	q.Language = ""
+	if !call("inspect", 200).Reused {
+		t.Fatal("English removal deleted the Korean report")
+	}
 	if err := os.WriteFile(file, []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}

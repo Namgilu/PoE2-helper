@@ -111,8 +111,21 @@ footer .row{gap:18px}
 .page-title{margin:7px 0 24px}
 .page-title p{margin-top:8px}
 input:not([type=checkbox]),textarea,select{background:#0e151e;border:1px solid #33404f;border-radius:8px;padding:9px 12px;min-width:0;max-width:100%;font-size:14px}
-select{padding-right:12px}
-#role{padding:6px 8px;background:#1b2531;font-size:13px;font-weight:600}
+/* WebKit's native popup bezel can ignore height and padding. Keep the native
+   select and its menu, but lay out the closed field and arrow ourselves. */
+select:not([multiple]):not([size]){
+ -webkit-appearance:none;appearance:none;
+ min-height:var(--select-height,38px);
+ padding-block:0;padding-inline-end:30px;
+ background-image:url("/dropdown.svg");background-repeat:no-repeat;
+ background-position:right 10px center;
+ line-height:1.4;text-overflow:ellipsis
+}
+[dir=rtl] select:not([multiple]):not([size]){background-position:left 10px center}
+@media(forced-colors:active){
+ select:not([multiple]):not([size]){appearance:auto;background-image:none;padding-inline-end:6px}
+}
+.page-title #role{padding-inline-start:12px;background-color:#1b2531;font-size:14px;font-weight:600;min-width:114px}
 textarea{display:block;width:100%;resize:vertical;min-height:100px;margin-top:8px;line-height:1.55}
 #item0,#item1{height:190px}
 label{display:block;font-size:14px;font-weight:600;margin-top:16px}

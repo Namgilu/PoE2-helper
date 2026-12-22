@@ -33,6 +33,7 @@ func (p gemPreferences) valid() bool {
 }
 
 type gemCommand struct {
+	Language string `json:"language,omitempty"`
 	gemPreferences
 	Action  string `json:"action"`
 	Skill   string `json:"skill"`
@@ -136,7 +137,7 @@ func (s *gemStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &q) {
 		return
 	}
-	if !q.valid() || (q.Action != "inspect" && q.Action != "run" && q.Action != "refresh" && q.Action != "remove") {
+	if !validLanguage(q.Language) || !q.valid() || (q.Action != "inspect" && q.Action != "run" && q.Action != "refresh" && q.Action != "remove") {
 		http.Error(w, "AI 제공사와 모델 ID를 확인하세요.", 400)
 		return
 	}
@@ -150,7 +151,12 @@ func (s *gemStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "젬과 직업을 확인하세요.", 400)
 		return
 	}
-	identity, _ := json.Marshal([]string{q.Skill, q.Role, q.Provider, q.Model})
+	parts := []string{q.Skill, q.Role, q.Provider, q.Model}
+	// Retain compatibility with the original Korean cache.
+	if q.Language != "" && q.Language != "ko" {
+		parts = append(parts, q.Language)
+	}
+	identity, _ := json.Marshal(parts)
 	id := digest(identity)
 	path := filepath.Join(s.dir, id+".json")
 	stamp := digest([]byte(id + g.fingerprint()))
@@ -191,7 +197,7 @@ func (s *gemStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send()
 		return
 	}
-	reply, code := providerReply(r.Context(), question{analysis: true, Provider: q.Provider, Model: q.Model, Key: q.Key, Guide: g.input(), Question: "선택한 젬의 조건과 추천을 분석하세요."})
+	reply, code := providerReply(r.Context(), question{analysis: true, Language: q.Language, Provider: q.Provider, Model: q.Model, Key: q.Key, Guide: g.input(), Question: "선택한 젬의 조건과 추천을 분석하세요."})
 	if code != 200 {
 		http.Error(w, reply, code)
 		return

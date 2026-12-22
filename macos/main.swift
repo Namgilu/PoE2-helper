@@ -1,8 +1,170 @@
 import Cocoa
+import Carbon.HIToolbox
 import WebKit
 
-private let appName = "유배자 길잡이"
 private let testing = CommandLine.arguments.contains("--self-test")
+
+private enum GearBinding: String {
+    case optionShiftG = "enable", f9 = "enable-F9", f10 = "enable-F10"
+    var name: String {
+        switch self {
+        case .optionShiftG: return "⌥⇧G"
+        case .f9: return "F9"
+        case .f10: return "F10"
+        }
+    }
+    var keyCode: UInt32 {
+        switch self {
+        case .optionShiftG: return UInt32(kVK_ANSI_G)
+        case .f9: return UInt32(kVK_F9)
+        case .f10: return UInt32(kVK_F10)
+        }
+    }
+    var modifiers: UInt32 { self == .optionShiftG ? UInt32(optionKey | shiftKey) : 0 }
+}
+
+// Register only the selected shortcut. Carbon dispatches hot-key notifications on
+// the application event target without observing any other keyboard input.
+private final class GearShortcut {
+    private static let signature: OSType = 0x50473247
+    private var registration: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    private var pressed = false
+    private var action: (() -> Void)?
+    private(set) var binding: GearBinding = .optionShiftG
+    var enabled: Bool { registration != nil }
+
+    func register(_ binding: GearBinding, action: @escaping () -> Void) -> Bool {
+        guard !testing, !enabled, let target = GetApplicationEventTarget() else { return false }
+        var types = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
+        let callback: EventHandlerUPP = { _, event, context in
+            guard let event = event, let context = context else { return OSStatus(eventNotHandledErr) }
+            var key = EventHotKeyID()
+            guard GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID),
+                                    nil, MemoryLayout<EventHotKeyID>.size, nil, &key) == noErr,
+                  key.signature == GearShortcut.signature else { return OSStatus(eventNotHandledErr) }
+            let shortcut = Unmanaged<GearShortcut>.fromOpaque(context).takeUnretainedValue()
+            guard key.id == shortcut.binding.keyCode else { return OSStatus(eventNotHandledErr) }
+            let down = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            if shortcut.pressed != down {
+                shortcut.pressed = down
+                if down && shortcut.enabled { shortcut.action?() }
+            }
+            return noErr
+        }
+        guard InstallEventHandler(target, callback, types.count, &types,
+                                  Unmanaged.passUnretained(self).toOpaque(), &handler) == noErr else { return false }
+        let key = EventHotKeyID(signature: GearShortcut.signature, id: binding.keyCode)
+        guard RegisterEventHotKey(binding.keyCode, binding.modifiers, key, target,
+                                  OptionBits(kEventHotKeyExclusive), &registration) == noErr else {
+            unregister()
+            return false
+        }
+        self.binding = binding
+        self.action = action
+        return true
+    }
+
+    func unregister() {
+        action = nil
+        pressed = false
+        if let key = registration { UnregisterEventHotKey(key) }
+        if let token = handler { RemoveEventHandler(token) }
+        registration = nil
+        handler = nil
+    }
+}
+
+// Reject arbitrary clipboard strings in native code, before WebKit sees them.
+private enum GearText {
+    static let korean: Set<String> = [
+        "활","쇠뇌","석궁","마법봉","셉터","지팡이","단검","창","육척봉","덫","부적",
+        "한손 검","양손 검","한손 철퇴","양손 철퇴","갑옷","장갑","장화","투구","반지","목걸이",
+        "허리띠","화살통","버클러","집중구","거대 방패","문양 방패","타지","방패","신발","몸통 방어구"
+    ]
+    static let english: Set<String> = [
+        "bows","crossbows","wands","sceptres","staves","daggers","spears","quarterstaves","traps","talismans",
+        "one hand swords","two hand swords","one hand maces","two hand maces","body armours","gloves","boots",
+        "helmets","rings","amulets","belts","quivers","bucklers","foci","tower shields","crest shields","targes","shields",
+        "bow","crossbow","ring","amulet","belt","quiver","helmet","wand","staff","sceptre","scepters","spear",
+        "dagger","quarterstaff","focus","body armour","body armors","shield"
+    ]
+    static func accepts(_ text: String) -> Bool {
+        guard text.utf16.count <= 12000,
+              text.range(of: #"[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]|\d{10}"#, options: .regularExpression) == nil else { return false }
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let namePattern = #"^[\p{L}\p{M}\d][\p{L}\p{M}\d ',’·.()\-]{0,69}$"#
+        guard lines.count >= 5, !lines.contains(where: { $0.utf16.count > 600 }),
+              let separator = lines.firstIndex(of: "--------"), (3...4).contains(separator),
+              lines[2..<separator].allSatisfy({ $0.range(of: namePattern, options: .regularExpression) != nil }),
+              lines[(separator+1)...].contains(where: { !$0.isEmpty && $0 != "--------" }) else { return false }
+        let fields = lines.prefix(2).map { line in
+            line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        }
+        guard fields.allSatisfy({ $0.count == 2 }) else { return false }
+        let item = fields[0], rarity = fields[1]
+        if item[0] == "item class" {
+            let normalized = item[1].replacingOccurrences(of: #"^(one|two)[ -]handed "#, with: "$1 hand ", options: .regularExpression)
+            return english.contains(normalized) && rarity[0] == "rarity" &&
+                   ["normal","magic","rare","unique"].contains(rarity[1])
+        }
+        return ["아이템종류","아이템유형","아이템분류","아이템클래스"].contains(item[0].replacingOccurrences(of: " ", with: "")) &&
+               korean.contains(item[1]) && ["등급","희귀도","아이템희귀도"].contains(rarity[0].replacingOccurrences(of: " ", with: "")) &&
+               ["일반","마법","희귀","고유"].contains(rarity[1])
+    }
+}
+
+private final class GearPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    init(title: String, body: String, tone: String, headingText: String) {
+        let accent: NSColor = tone == "good" ? .systemMint : tone == "warn" ? .systemOrange : .systemTeal
+        let area = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
+        let width = min(394, area.width - 40)
+        func label(_ text: String, font: NSFont, color: NSColor, lines: Int) -> NSTextField {
+            let field = NSTextField(wrappingLabelWithString: text)
+            field.font = font
+            field.textColor = color
+            field.maximumNumberOfLines = lines
+            field.lineBreakMode = .byWordWrapping
+            let bounds = NSRect(x: 0, y: 0, width: width-36, height: 500)
+            field.frame.size = NSSize(width: bounds.width, height: ceil(field.cell!.cellSize(forBounds: bounds).height)+2)
+            return field
+        }
+        let heading = label(headingText, font: .systemFont(ofSize: 12, weight: .medium), color: accent, lines: 1)
+        let name = label(title, font: .systemFont(ofSize: 17, weight: .semibold), color: .white, lines: 2)
+        let detail = label(body, font: .systemFont(ofSize: 14), color: NSColor(white: 0.89, alpha: 1), lines: 7)
+        let height = heading.frame.height + name.frame.height + detail.frame.height + 44
+        let box = NSRect(x: area.maxX-width-20, y: area.maxY-height-20, width: width, height: height)
+        super.init(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isFloatingPanel = true
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        hidesOnDeactivate = false
+        canHide = false
+        ignoresMouseEvents = true
+        isExcludedFromWindowsMenu = true
+        isOpaque = false
+        hasShadow = true
+        backgroundColor = .clear
+        let card = NSView(frame: NSRect(origin: .zero, size: box.size))
+        card.wantsLayer = true
+        card.layer?.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.083, blue: 0.105, alpha: 0.98).cgColor
+        card.layer?.borderColor = accent.withAlphaComponent(0.56).cgColor
+        card.layer?.borderWidth = 1
+        card.layer?.cornerRadius = 13
+        var y: CGFloat = 15
+        for field in [detail, name, heading] {
+            field.setFrameOrigin(NSPoint(x: 18, y: y))
+            card.addSubview(field)
+            y += field.frame.height + 7
+        }
+        contentView = card
+    }
+}
 
 private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     private let service = Process()
@@ -12,21 +174,62 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var origin: URL?
     private var stopping = false
     private var finished = false
+    private let gearShortcut = GearShortcut()
+    private var gearPanel: GearPanel?
+    private var gearChangeCount = 0
+    private var gearRequest = 0
+    private var language = ""
+    private var strings: [String: String] = [:]
+    private var appName: String { text("app") }
+
+    private func text(_ id: String, key: String = "") -> String {
+        let value = strings[id] ?? Bundle.main.localizedString(forKey: id, value: nil, table: "Native")
+        return value.replacingOccurrences(of: "{key}", with: key)
+    }
+
+    // Only packaged locale codes may select a resource. Changing language
+    // never registers a shortcut, reads the pasteboard or initiates printing.
+    private func setLanguage(_ code: String) {
+        guard language != code,
+              let codes = Bundle.main.infoDictionary?["CFBundleLocalizations"] as? [String],
+              codes.contains(code),
+              let file = Bundle.main.resourceURL?.appendingPathComponent(code + ".lproj/Native.strings"),
+              let data = try? Data(contentsOf: file),
+              let labels = try? PropertyListDecoder().decode([String: String].self, from: data),
+              labels["app"] != nil else { return }
+        strings = labels
+        language = code
+        guard window != nil else { return }
+        setupMenu()
+        updateTitle()
+        gearRequest &+= 1
+        gearPanel?.orderOut(nil)
+        gearPanel = nil
+        publishShortcutStatus(gearShortcut.enabled ? shortcutMessage(gearShortcut.binding) : "")
+    }
+
+    private func updateTitle() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        window.title = appName + " " + version + " · PoE 2"
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setLanguage(testing ? "ko" : (Bundle.main.preferredLocalizations.first ?? "ko"))
         setupMenu()
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         // Keep the one-use gesture in an isolated content world. A page
         // script cannot forge it by posting a message or calling click().
         let gesture = """
-        let expires = 0;
+        let expires = 0, command = '';
         document.addEventListener('click', event => {
-            expires = event.isTrusted && event.target.closest?.('#volleySheet [data-volley-print]')
-                ? performance.now() + 1500 : 0;
+            if (!event.isTrusted) return;
+            command = event.target.closest?.('#quickGearToggle') ? 'quickGear' :
+                event.target.closest?.('#volleySheet [data-volley-print]') ? 'printVolley' : '';
+            expires = performance.now() + 1500;
         }, true);
-        window.consumePrintGesture = () => {
-            const allowed = performance.now() < expires;
+        window.consumeAppGesture = name => {
+            const allowed = command === name && performance.now() < expires;
             expires = 0;
             return allowed;
         };
@@ -34,13 +237,14 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         config.userContentController.addUserScript(WKUserScript(source: gesture, injectionTime: .atDocumentStart,
                                                                 forMainFrameOnly: true, in: .defaultClient))
         config.userContentController.add(self, name: "printVolley")
+        config.userContentController.add(self, name: "quickGear")
+        config.userContentController.add(self, name: "language")
         view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
         let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 820)
         let size = NSSize(width: min(1360,frame.width-36), height: min(930,frame.height-64))
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled,.closable,.miniaturizable,.resizable], backing: .buffered, defer: false)
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        window.title = appName + " " + version + " · PoE 2"
+        updateTitle()
         window.minSize = NSSize(width: 730, height: 510)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
@@ -60,12 +264,12 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         service.terminationHandler = { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self = self, !self.stopping else { return }
-                if testing && !self.finished { self.fail("서비스가 일찍 종료됐습니다.") }
+                if testing && !self.finished { self.fail(self.text("serviceStopped")) }
                 else { NSApp.terminate(nil) }
             }
         }
         do { try service.run() }
-        catch { fail("앱 안의 로컬 서비스를 시작할 수 없습니다."); return }
+        catch { fail(text("serviceFailed")); return }
         DispatchQueue.global().async {
             let first = output.fileHandleForReading.availableData
             let address = String(data: first, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -73,7 +277,7 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 guard let self = self, !self.stopping else { return }
                 guard let address = address, let url = URL(string: address), url.scheme == "http",
                       url.host == "127.0.0.1", url.port != nil, url.path == "/" else {
-                    self.fail("로컬 주소를 열 수 없습니다."); return
+                    self.fail(self.text("addressFailed")); return
                 }
                 self.origin = url
                 self.view.load(URLRequest(url: url))
@@ -95,42 +299,134 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return result
         }
         let app = menu(appName)
-        app.addItem(withTitle: appName+" 가리기", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: appName+" 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let edit = menu("편집")
-        for (title, action, key) in [("실행 취소","undo:","z"),("다시 실행","redo:","Z"),("오려두기","cut:","x"),("복사","copy:","c"),("붙여넣기","paste:","v"),("모두 선택","selectAll:","a")] {
-            edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
+        app.addItem(withTitle: text("hide"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: text("quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = menu(text("edit"))
+        for (title, action, key) in [("undo","undo:","z"),("redo","redo:","Z"),("cut","cut:","x"),("copy","copy:","c"),("paste","paste:","v"),("selectAll","selectAll:","a")] {
+            edit.addItem(withTitle: text(title), action: Selector(action), keyEquivalent: key)
         }
-        let win = menu("윈도우")
-        win.addItem(withTitle: "최소화", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        win.addItem(withTitle: "닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let win = menu(text("window"))
+        win.addItem(withTitle: text("minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: text("close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = bar
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
         stopping = true
+        stopGearShortcut()
         view.configuration.userContentController.removeScriptMessageHandler(forName: "printVolley")
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "quickGear")
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "language")
         try? lifetime.fileHandleForWriting.close()
     }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         let source = message.frameInfo.securityOrigin
-        guard !testing, !stopping, message.name == "printVolley", message.body as? String == "print",
+        let name = message.name
+        guard !stopping, let command = message.body as? String,
               message.webView === view, message.frameInfo.isMainFrame, let origin = origin, view.url == origin,
               source.protocol == origin.scheme, source.host == origin.host, source.port == origin.port else { return }
-        view.callAsyncJavaScript("return window.consumePrintGesture()", arguments: [:], in: nil, in: .defaultClient) { [weak self] result in
+        if name == "language" {
+            setLanguage(command)
+            return
+        }
+        guard !testing, (name == "printVolley" && command == "print") ||
+              (name == "quickGear" && (command == "disable" || GearBinding(rawValue: command) != nil)) else { return }
+        view.callAsyncJavaScript("return window.consumeAppGesture(name)", arguments: ["name": name], in: nil, in: .defaultClient) { [weak self] result in
             guard let self = self, case .success(let allowed) = result, allowed as? Bool == true,
                   !self.stopping, self.view.url == origin, self.window.isKeyWindow,
                   self.window.attachedSheet == nil else { return }
+            if name == "quickGear" {
+                self.setGearShortcut(GearBinding(rawValue: command))
+                return
+            }
             let info = NSPrintInfo.shared.copy() as! NSPrintInfo
             info.jobDisposition = .spool
             info.horizontalPagination = .fit
             info.verticalPagination = .automatic
             info.isVerticallyCentered = false
             let operation = self.view.printOperation(with: info)
-            operation.jobTitle = "나선 사격 공세 실측 기록"
+            operation.jobTitle = self.text("print")
             operation.showsPrintPanel = true
             operation.runModal(for: self.window, delegate: nil, didRun: nil, contextInfo: nil)
         }
+    }
+    private func stopGearShortcut() {
+        gearShortcut.unregister()
+        gearChangeCount = 0
+        gearRequest &+= 1
+        gearPanel?.orderOut(nil)
+        gearPanel = nil
+    }
+    private func shortcutMessage(_ binding: GearBinding) -> String {
+        let note = binding == .optionShiftG ? "" : " " + text("fnNote")
+        return text("shortcutOn", key: binding.name) + note
+    }
+    private func setGearShortcut(_ binding: GearBinding?) {
+        guard !testing, !stopping, let origin = origin, view.url == origin else { return }
+        let message: String
+        stopGearShortcut()
+        if let binding = binding, gearShortcut.register(binding, action: { [weak self] in self?.checkCopiedGear() }) {
+            // No text is read on enable. Do not retain a system-wide observer.
+            gearChangeCount = NSPasteboard.general.changeCount
+            message = shortcutMessage(binding)
+        } else if let binding = binding {
+            message = text("shortcutFailed", key: binding.name)
+        } else {
+            message = text("shortcutOff")
+        }
+        publishShortcutStatus(message)
+    }
+    private func publishShortcutStatus(_ message: String) {
+        view.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('quickgear-status',{detail:{enabled,message}}))",
+                                 arguments: ["enabled": gearShortcut.enabled, "message": message], in: nil, in: .page)
+    }
+    private func showGear(_ title: String, _ body: String, _ tone: String = "neutral") {
+        guard !testing, !stopping, gearShortcut.enabled else { return }
+        gearPanel?.orderOut(nil)
+        let panel = GearPanel(title: String(title.prefix(72)), body: String(body.prefix(300)), tone: tone,
+                              headingText: text("quickHeading", key: gearShortcut.binding.name))
+        gearPanel = panel
+        panel.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now()+7.5) { [weak self, weak panel] in
+            guard let self = self, let panel = panel, self.gearPanel === panel else { return }
+            panel.orderOut(nil)
+            self.gearPanel = nil
+        }
+    }
+    private func checkCopiedGear() {
+        guard !testing, !stopping, gearShortcut.enabled, let origin = origin, view.url == origin, !view.isLoading else { return }
+        gearRequest &+= 1
+        let request = gearRequest
+        let clipboard = NSPasteboard.general
+        let count = clipboard.changeCount
+        guard count != gearChangeCount else {
+            showGear(self.text("copyAgain"), self.text("copyHint", key: gearShortcut.binding.name))
+            return
+        }
+        gearChangeCount = count
+        guard let text = clipboard.string(forType: .string), clipboard.changeCount == count else {
+            showGear(self.text("pasteFailed"), self.text("pasteHint"), "warn")
+            return
+        }
+        guard GearText.accepts(text) else {
+            showGear(self.text("itemFormat"), self.text("formatHint"), "warn")
+            return
+        }
+        guard gearRequest == request, gearShortcut.enabled, view.url == origin else { return }
+        view.callAsyncJavaScript("return window.quickGearEvaluate(text)", arguments: ["text": text], in: nil, in: .page) { [weak self] result in
+            guard let self = self, self.gearRequest == request, self.gearShortcut.enabled, self.view.url == origin else { return }
+            guard case .success(let value) = result, let fields = value as? [String: Any],
+                  let title = fields["title"] as? String, !title.isEmpty,
+                  let body = fields["body"] as? String, !body.isEmpty,
+                  let tone = fields["tone"] as? String, ["good", "warn", "neutral"].contains(tone) else {
+                self.showGear(self.text("checkFailed"), self.text("checkHint"), "warn")
+                return
+            }
+            self.showGear(title, body, tone)
+        }
+    }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        stopGearShortcut()
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
@@ -145,9 +441,10 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { fail("로컬 화면을 열 수 없습니다. 앱을 다시 실행해 주세요.") }
+        if (error as NSError).code != NSURLErrorCancelled { fail(text("pageFailed")) }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        stopGearShortcut()
         if !stopping { webView.reload() }
     }
     private func fail(_ message: String) {
@@ -167,10 +464,38 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     // Built-in smoke check uses a temporary, offline profile in this app's WebView.
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard testing else { return }
+        let bow = "아이템 종류: 활\n희귀도: 희귀\n연습 활\n--------\n물리 피해: 100-200\n치명타 명중 확률: 5%\n초당 공격 횟수: 1.5\n--------\n아이템 레벨: 75\n--------\n공격 속도 12% 증가"
+        let boots = "Item Class: Boots\r\nRarity: Rare\r\nExample\r\n--------\r\nItem Level: 72\r\n--------\r\n25% increased Movement Speed"
+        guard !gearShortcut.enabled, GearBinding(rawValue: "enable") == .optionShiftG,
+              GearBinding(rawValue: "enable-F9")?.keyCode == UInt32(kVK_F9),
+              GearBinding(rawValue: "enable-F10")?.keyCode == UInt32(kVK_F10),
+              GearBinding(rawValue: "enable-F11") == nil,
+              GearText.accepts(bow), GearText.accepts(boots),
+              GearText.accepts(bow.replacingOccurrences(of: "종류", with: "분류").replacingOccurrences(of: "희귀도", with: "등급")),
+              !GearText.accepts("plain text"), !GearText.accepts("prefix\n" + boots),
+              !GearText.accepts(boots.replacingOccurrences(of: "Boots", with: "Currency")),
+              !GearText.accepts(bow.replacingOccurrences(of: "--------", with: "---")),
+              !GearText.accepts(bow + String(repeating: "가", count: 12001)) else {
+            fail("장비 형식 검사 실패")
+            return
+        }
         let script = """
         const get = s => document.querySelector(s);
         for(let i=0; i<100 && !get('.hero'); i++) await new Promise(resolve=>setTimeout(resolve,100));
         const click = s => get(s).click();
+        // WKWebView's native popup can ignore the specified height and inset.
+        const checkSelect = (selector, minStart) => {
+            const element = get(selector);
+            const css = getComputedStyle(element);
+            if (element.offsetHeight < 38 || parseFloat(css.paddingInlineStart) < minStart ||
+                parseFloat(css.paddingInlineEnd) < 26 || css.backgroundImage === 'none' ||
+                css.webkitAppearance !== 'none') throw Error('Select layout '+selector);
+        };
+        checkSelect('#language', 33);
+        checkSelect('.lab-config select', 5);
+        click('nav [data-page=planner]');
+        checkSelect('#role', 10);
+        click('nav [data-page=home]');
         if(!get('h1')?.textContent.includes('번개 화살')) throw Error(document.body.innerText.slice(0,100));
         click('[data-do=volley]');
         if(document.querySelectorAll('#volleyAnalysis .gem-pick').length !== 5) throw Error('offline volley lesson');
@@ -234,6 +559,14 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         click('[data-guide=spirit]');
         if(!get('[value=Combat_Frenzy]')?.checked || !get('[value=Wind_Dancer]')?.checked) throw Error('spirit choices');
         click('[data-guide=gear]');
+        if(typeof window.webkit?.messageHandlers?.quickGear?.postMessage !== 'function' ||
+           typeof window.quickGearEvaluate !== 'function') throw Error('macOS gear bridge');
+        for(const sample of gearSamples) {
+            const result = window.quickGearEvaluate(sample);
+            if(typeof result?.title !== 'string' || !result.title.trim() ||
+               typeof result.body !== 'string' || !result.body.trim() ||
+               !['good','warn','neutral'].includes(result.tone)) throw Error('quick gear local evaluation');
+        }
         click('[data-gslot=장화]');
         if(!get('[data-gear-options]').textContent.includes('이동 속도')) throw Error('gear options');
         click('[data-guide=passive]');
@@ -289,11 +622,29 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         if(get('#lab-focus').value!=='boss'||get('[data-dps=itemA]').value) throw Error('DPS scenario separation');
         click('footer [data-do=updates]');
         if(!get('#updateInfo')) throw Error('updates');
-        return 'macOS WebKit UI OK';
+        get('dialog').close();
+        const changeLanguage = async code => {
+            const select = get('#language');
+            select.value = code;
+            select.dispatchEvent(new Event('change'));
+            for (let i=0; i<100 && select.disabled; i++) await new Promise(resolve=>setTimeout(resolve,40));
+            if (document.documentElement.lang !== code) throw Error('WebKit language switch '+code);
+        };
+        await changeLanguage('en');
+        checkSelect('#language', 33);
+        if (get('.brand strong').textContent !== 'Exile Guide') throw Error('English menu');
+        await changeLanguage('ko');
+        if (get('.brand strong').textContent !== '유배자 길잡이') throw Error('Korean menu');
+        await changeLanguage('en');
+        return 'macOS WebKit UI and language switching OK';
         """
-        webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { [weak self] result in
+        webView.callAsyncJavaScript(script, arguments: ["gearSamples": [bow,boots]], in: nil, in: .page) { [weak self] result in
             switch result {
             case .success(let value):
+                guard self?.language == "en", self?.window.title.hasPrefix("Exile Guide ") == true else {
+                    self?.fail("Native language switch failed")
+                    return
+                }
                 print(value as? String ?? "OK")
                 self?.finished = true
                 NSApp.terminate(nil)

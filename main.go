@@ -30,6 +30,7 @@ import (
 var assets embed.FS
 
 type Profile struct {
+	Language   string            `json:"language,omitempty"`
 	OtherBuild *BuildPreferences `json:"otherBuild,omitempty"`
 	Build      *BuildPreferences `json:"build,omitempty"`
 	Analysis   *gemPreferences   `json:"analysis,omitempty"`
@@ -45,7 +46,7 @@ type Profile struct {
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9_%.:-]{1,100}$`)
 
 func (p Profile) valid() bool {
-	if (p.OtherBuild != nil && !p.OtherBuild.valid()) || (p.Analysis != nil && !p.Analysis.valid()) || (p.Build != nil && !p.Build.valid()) {
+	if !validLanguage(p.Language) || (p.OtherBuild != nil && !p.OtherBuild.valid()) || (p.Analysis != nil && !p.Analysis.valid()) || (p.Build != nil && !p.Build.valid()) {
 		return false
 	}
 	if len(p.Saved) > 500 || len(p.Done) > 1800 || len(p.Rewards) > 200 || p.Level < 0 || p.Level > 100 || p.Act < 0 || p.Act > 6 {
@@ -82,7 +83,12 @@ func app(host, token, profilePath string, alive *atomic.Int64, quit func(), upda
 	files, _ := fs.Sub(assets, "web")
 	index, _ := fs.ReadFile(files, "index.html")
 	index = bytes.ReplaceAll(index, []byte("__SESSION__"), []byte(token))
+	index = bytes.ReplaceAll(index, []byte("__PLATFORM__"), []byte(runtime.GOOS))
 	mux := http.NewServeMux()
+	if runtime.GOOS == "windows" {
+		quick := &quickGearService{start: startQuickGear, show: showQuickGear}
+		quick.serve(updates.ctx, mux)
+	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(index)
@@ -90,7 +96,14 @@ func app(host, token, profilePath string, alive *atomic.Int64, quit func(), upda
 	static := http.FileServerFS(files)
 	updates.serve(mux)
 	mux.Handle("POST /api/gem-analysis", newGemStore(profilePath, updates))
-	for _, file := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "skill-rules.js", "gem-planner.js", "gear-plan.js", "gear-ui.js", "gear-plan.css", "volley.js", "gem-ai.js", "gem-ai.css", "gems.js", "gems.css", "guide.js", "tree.js", "tree-ui.js", "tree.css", "optimizer.js", "ascendancy.js", "planner.js", "planner-ui.js", "app.css", "planner.css", "atlas.png", "mark.svg"} {
+	// Language modules are bundled with the executable. Serve files only, never directory listings.
+	fs.WalkDir(files, "locales", func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && (strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".json")) {
+			mux.Handle("GET /"+path, static)
+		}
+		return err
+	})
+	for _, file := range []string{"locale.js", "i18n.js", "i18n.css", "app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "skill-rules.js", "gem-planner.js", "gear-plan.js", "gear-ui.js", "quick-assess.js", "quick-gear.js", "quick-gear.css", "gear-plan.css", "volley.js", "gem-ai.js", "gem-ai.css", "gems.js", "gems.css", "guide.js", "tree.js", "tree-ui.js", "tree.css", "optimizer.js", "ascendancy.js", "planner.js", "planner-ui.js", "app.css", "planner.css", "atlas.png", "mark.svg", "dropdown.svg"} {
 		mux.Handle("GET /"+file, static)
 	}
 	var lock sync.Mutex

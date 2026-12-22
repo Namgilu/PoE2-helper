@@ -20,7 +20,7 @@ def key(s):
 def cards(page):
     for c in read(page+'.html').split('<div class="flex-grow-1 ms-2">')[1:]:
         c=c.split('</div></div></div>')[0]+'</div>'
-        m=re.match(r'(?:<div>)?<a [^>]*?href="(?:/kr/)?([A-Za-z0-9_.%-]+)">(.+?)</a>',c)
+        m=re.match(r'(?:<div>)?<a [^>]*?href="(?:/(?:kr|us)/)?([A-Za-z0-9_.%-]+)">(.+?)</a>',c)
         if m:
             yield m[1], clean(m[2]), c
 
@@ -122,4 +122,3 @@ if __name__=='__main__':
     def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
     dump(root/'scripts/snapshot.json',dict(**meta,catalog=digest(out/'catalog.json'),
          sources={s:dict(url=u,sha256=digest(cache/s)) for s,u in sources.items()}))
-

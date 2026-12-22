@@ -1,5 +1,14 @@
 유배자 길잡이 | 비공식 개인 학습 도구
 
+Exile Guide (PoE2-helper)
+Copyright 2026 Namgilu and contributors
+
+The project’s original source code is licensed under the Apache License,
+Version 2.0. See LICENSE. The grant covers only original code. Third-party
+materials, game content and its adaptations, and non-code assets are outside
+this grant, including when embedded in a source file or executable.
+See THIRD_PARTY_LICENSES.md for the scope and applicable terms.
+
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 Path of Exile 2 and the underlying game data belong to Grinding Gear Games.
 https://www.pathofexile.com/developer/docs
@@ -9,7 +18,8 @@ GGG Passive Skill Tree | 1.0.0 preview
 https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18
 Base tree subset. Labels, links and coordinates are normalized. The application draws its own paths.
 
-PoE2DB | 한국어 명칭, 태그, 효과와 장비 옵션
+PoE2DB | 한국어 명칭, 태그, 효과와 한영 장비 옵션
+https://poe2db.tw/us/General_disclaimer
 https://poe2db.tw/kr/Spirit_Gems
 https://poe2db.tw/kr/Modifiers
 https://poe2db.tw/kr/Skill_Gems
@@ -18,6 +28,9 @@ https://poe2db.tw/kr/Items
 https://poe2db.tw/kr/Unique_item
 https://poe2db.tw/kr/Keystone
 https://poe2db.tw/kr/Notable
+https://poe2db.tw/us/Items
+https://poe2db.tw/us/Unique_item
+English equipment text is matched to Korean cards by item ID and checked for matching values. Some lines are translated from Korean.
 한국어 목록의 일부를 선별하여 표기를 정리하고 공개 데이터와 연결했습니다.
 PoE2DB wiki content © PoE2DB contributors. Where applicable, original and adapted wiki material is available under CC BY-NC-SA 3.0.
 https://creativecommons.org/licenses/by-nc-sa/3.0/
@@ -26,7 +39,7 @@ Game data and other separately owned material remain subject to the original rig
 RePoE fork | version 1.0.0.5.3
 https://repoe-fork.github.io/poe2/
 https://github.com/repoe-fork/repoe/blob/master/LICENSE.md
-Skill names, levels, support references, resource costs, per-level primary damage and modifier tables, effect text including selected level 20 examples, base equipment and unique identities.
+Skill names, English gem descriptions, levels, support references, resource costs, per-level primary damage and modifier tables, effect text including selected level 20 examples, base equipment and unique identities.
 
 MIT License
 

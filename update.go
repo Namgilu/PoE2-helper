@@ -105,6 +105,11 @@ func newUpdater(ctx context.Context, profilePath string) *updater {
 		if matches && c.validate(u.base) == nil {
 			u.current = &c
 			u.data = b
+			// Pre-localization downloads remain authoritative. Request the English
+			// descriptions on the next permitted refresh without merging patches.
+			if len(c.Skills) > 0 && c.Skills[0].DescEn == "" {
+				u.status.RefreshTables = true
+			}
 		} else if decoded && c.beforeDamageTables() && u.status.Digest == embedded {
 			// A previous migration retained the old file for rollback. The
 			// active status already identifies the new bundled catalog.

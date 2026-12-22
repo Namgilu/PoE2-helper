@@ -82,7 +82,7 @@ func (c *catalog) validate(prev *catalog) error {
 	for j, list := range [][]gem{c.Supports, c.Skills, c.Spirits} {
 		modifiers := 0
 		for _, x := range list {
-			if !goodID(x.ID) || !goodText(x.Name) || !goodText(x.En) || !goodText(x.Desc) || !validList(x.Tags) || len(x.Tags) == 0 || !slices.Contains([]string{"g", "r", "b", "w"}, x.Color) || x.Tier < 1 || x.Tier > 30 {
+			if !goodID(x.ID) || !goodText(x.Name) || !goodText(x.En) || !goodText(x.Desc) || x.DescEn != "" && !goodText(x.DescEn) || !validList(x.Tags) || len(x.Tags) == 0 || !slices.Contains([]string{"g", "r", "b", "w"}, x.Color) || x.Tier < 1 || x.Tier > 30 {
 				return fmt.Errorf("젬 검증 실패 · %s", x.ID)
 			}
 			if !validList(x.Facts) {

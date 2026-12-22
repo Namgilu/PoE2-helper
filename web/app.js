@@ -1,3 +1,6 @@
+import {language,localize,localizeExamples,setCatalog,useLanguage,localDate} from './locale.js'
+import {setupLanguages} from './i18n.js'
+import {makeQuickGear} from './quick-gear.js'
 import {makeBuildGuide,buildSettings,clearGemChoices} from './build-guide.js'
 import {makeGemAI,factsPanel} from './gem-ai.js'
 import {volleyExample} from './volley.js'
@@ -11,7 +14,7 @@ const $=s=>document.querySelector(s)
 const e=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const html=(xs,fn)=>xs.map(fn).join('')
 const norm=s=>String(s).toLowerCase().replace(/[\s_']/g,'')
-const match=(q,...parts)=>norm(parts.join(' ')).includes(norm(q))
+const match=(q,...parts)=>!q||norm(parts.join(' ')).includes(norm(q))||parts.some(p=>norm(localize(p)).includes(norm(q)))
 const shapes={
  compass:'M12 2a10 10 0 1 0 .01 0M16 8l-2.5 5.5L8 16l2.5-5.5Z',
  tree:'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 6a2 2 0 1 0 0-.01M16 4a2 2 0 1 0 0-.01M18 19a2 2 0 1 0 0-.01M2 19a2 2 0 1 0 0-.01M7.5 7.5l3 3m3 3 5 4m-5-7 3-5m-6 8-5 4',
@@ -45,7 +48,7 @@ let page='home',data,profile,skill,graph,target,releaseMap,timer,aiAbort,saveQue
 let concern='damage'
 let clipboard=['',''],lib='skill',q='',filter='',modelChoice='openai',sessionKeys={},models={openai:'gpt-6.3-astra',gemini:'gemini-helium',claude:'',ollama:'gemma4'}
 let skills,supports,spirits,items,buildGuide,planner,treeUI,gemAI,catalogID,status={},checking=false
-let demo=null
+let demo=null,quickGear
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),2700)}
 async function api(path,body,signal){
  const response=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Local-Session':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal})
@@ -58,11 +61,13 @@ function save(){
 }
 async function install(catalog,settings){
  data=await catalog.json()
+ setCatalog(data)
+ if(profile)await useLanguage(profile.language)
  demo=null
  catalogID=catalog.headers.get('X-Catalog')
  const index=xs=>Object.fromEntries(xs.map(x=>[x.id,x]))
  skills=index(data.skills);spirits=index(data.spirits||[]);supports=index(data.supports);items=index(data.items)
- profile={analysis:settings.analysis||null,level:settings.level||1,act:settings.act||1,rewards:settings.rewards||[],skill:Object.hasOwn(skills,settings.skill)?settings.skill:'Lightning_Arrow',role:roles[settings.role]?settings.role:'Ranger',saved:settings.saved||[],done:settings.done||[]}
+ profile={language:settings.language||"ko",analysis:settings.analysis||null,level:settings.level||1,act:settings.act||1,rewards:settings.rewards||[],skill:Object.hasOwn(skills,settings.skill)?settings.skill:'Lightning_Arrow',role:roles[settings.role]?settings.role:'Ranger',saved:settings.saved||[],done:settings.done||[]}
  skill=skills[profile.skill]
  profile.build=buildSettings(data,profile,skill,settings.build)
  profile.otherBuild=settings.otherBuild?buildSettings(data,profile,skill,settings.otherBuild):null
@@ -73,6 +78,12 @@ async function install(catalog,settings){
 async function init(){
  const [catalog,settings]=await Promise.all([fetch('/data/catalog.json'),api('profile').then(r=>r.json())])
  await install(catalog,settings)
+ await setupLanguages(profile.language,code=>{
+  profile.language=code
+  save()
+  gemAI.mount()
+ },()=>toast('언어 파일을 불러오지 못했습니다.'))
+ profile.language=language()
  if(profile.analysis){
   modelChoice=profile.analysis.provider
   models[modelChoice]=profile.analysis.model
@@ -87,8 +98,10 @@ async function init(){
   focusNode:(branch,id)=>{treeUI.focus(branch,id);go('tree');$('.tree-grid')?.scrollIntoView({block:'nearest'})},
   allocate:settings=>{treeUI.prepare(settings);go('tree');$('#buildForm').requestSubmit()}})
  treeUI=createTree()
+ quickGear=makeQuickGear({api,box,e,icon,toast,compareWeapons:buildGuide.compareWeapons,state:()=>({data,skill,profile,clipboard,demo})})
  $('nav').innerHTML=html(Object.entries(pages),([id,[i,title]])=>`<button data-page="${id}">${icon(i)}${title}</button>`)
- $('.tools').innerHTML=`<button data-do="sources" title="데이터 출처와 안전 안내" aria-label="데이터 출처와 안전 안내">${icon('info',20)}</button>
+ $('.tools').innerHTML=`<button data-do="quickGear" id="quickLaunch" title="장비 빠른 감정" aria-label="장비 빠른 감정">${icon('bolt',18)}<span>빠른 감정</span></button>
+ <button data-do="sources" title="데이터 출처와 안전 안내" aria-label="데이터 출처와 안전 안내">${icon('info',20)}</button>
  <button class="ask" data-do="ai">${icon('ai',18)} AI에게 질문</button>`
  render()
  syncStatus();setInterval(()=>{if(status.phase==='busy'||(!modal.open&&status.digest!==catalogID))syncStatus()},2500)
@@ -191,13 +204,13 @@ function pick(){
  modal.classList.add('gem-dialog')
  showGems(modal.querySelector('.gem-browser'),true,initialGemView())
 }
-const groupOptions=arr=>Object.fromEntries([...new Set(arr)].sort((a,b)=>a.localeCompare(b,'ko')).map(t=>[t,t]))
+const groupOptions=arr=>Object.fromEntries([...new Set(arr)].sort((a,b)=>localize(a).localeCompare(localize(b),language())).map(t=>[t,t]))
 function detail(id){
  const x=skills[id]||supports[id]||spirits[id]||items[id]
  if(!x){toast("자료가 변경됐어요. 목록을 다시 확인하세요.");return}
  const gem=!!x.tags
  box(x.name,`<div class="details"><div class="row">${badge(x,gem?'gem':'sword')}<div><b>${e(x.en)}</b><small>${gem?e(spirits[id]?'정신력 젬':x.groups?.join(' · ')||'보조 젬')+' · '+x.tier+'등급':e((x.type?'고유 장비 · '+x.type:'기본 장비')+' · '+x.group)}</small></div></div>
- ${gem?tags(x.tags)+`<p>${e(x.desc)}</p>`:`<p>${e(x.req?'요구 사항 · '+x.req:'요구 사항 표기 없음')}</p><ul>${html(x.stats,t=>`<li>${e(t)}</li>`)}</ul>`}
+ ${gem?tags(x.tags)+`<p data-entry="${e(x.id)}">${e(x.desc)}</p>`:`<p>${e(x.req?'요구 사항 · '+x.req:'요구 사항 표기 없음')}</p><ul>${html(x.stats,t=>`<li>${e(t)}</li>`)}</ul>`}
  ${factsPanel(x,e)}
  ${x.costs?`<div class="cost"><div class="footrow"><b>기본 자원</b><select id="gemLevel" aria-label="젬 레벨">${html(Array.from({length:20},(_,i)=>i+1).filter(lv=>!spirits[id]||lv>=x.tier),lv=>`<option value="${lv}">젬 ${lv}레벨</option>`)}</select></div><p id="costs"></p><small>${x.perCurse?'장착한 저주 1개당':'주 효과 기준'} · 보조 젬과 장비 적용 전</small></div>`:''}
  ${x.partial?'<p class="note">일부 내부 표기를 생략했거나 여러 옵션 후보가 있습니다. 실제 아이템에 붙은 효과는 원문과 대조하세요.</p>':''}
@@ -206,6 +219,7 @@ function detail(id){
  ${!demo&&id==='Spiral_Volley'?'<button class="muted full" data-do="volley">AI 없이 나선 사격 공세 예시 보기</button>':''}
  ${!demo&&skills[id]&&skill.id!==id?`<button class="primary full" data-select="${id}">이 스킬로 빌드 보기 ${icon('arrow')}</button>`:''}
  </div>`)
+ $('#dialogTitle').dataset.entry=id
  if(x.costs){
   const update=()=>{$('#costs').textContent=Object.entries(x.costs).map(([label,values])=>label+' '+values[Number($('#gemLevel').value)-1]).join(' · ')}
   $('#gemLevel').onchange=update;update()
@@ -222,12 +236,12 @@ const example=[
 ]
 const armour=['생명력 최대치 +42\n모든 원소 저항 +8%\n냉기 저항 +12%\n이동 속도 10% 증가','생명력 최대치 +67\n화염 저항 +15%\n이동 속도 15% 증가']
 function compare(){
- $('#main').innerHTML=top('장비 비교','같은 부위의 장비 두 개를 각각 직접 복사해 붙여넣으세요. 입력 내용은 이 창 안에서만 처리합니다.')+`
+ $('#main').innerHTML=top('장비 비교','같은 부위의 장비 두 개를 각각 직접 복사해 붙여넣으세요. 입력 내용은 이 창 안에서만 처리합니다.',`<button class="muted" data-do="quickGear">${icon('bolt',17)} 빠른 감정</button>`)+`
  <section class="panel"><div class="footrow"><b>${e(skill.name)} · ${e(equipment(skill,data.items).focus)}</b>
  <div class="row wrap-buttons"><button class="subtle" data-do="weapon">무기 예시</button><button class="subtle" data-do="armour">방어구 예시</button><button class="subtle" data-do="clear">비우기</button></div></div>
  <div class="two">${html(['현재 장비','교체 후보'],(label,i)=>`<label>${label}<textarea maxlength="12000" id="item${i}" spellcheck="false" placeholder="이곳에 ${label} 설명을 붙여넣으세요.">${e(clipboard[i])}</textarea></label>`)}</div>
  <div id="results"></div></section>
- <section class="panel spacing">${heading('info','장비를 볼 때 기억할 것')}<p>${e(equipment(skill,data.items).why)} 같은 수치라도 무기에만 적용되는 옵션과 캐릭터 전체에 적용되는 옵션이 있어요. 장착 요구 능력치도 꼭 확인하세요.</p>
+ <section class="panel spacing">${heading('info','장비를 볼 때 기억할 것')}<p><span>${e(equipment(skill,data.items).why)}</span> 같은 수치라도 무기에만 적용되는 옵션과 캐릭터 전체에 적용되는 옵션이 있어요. 장착 요구 능력치도 꼭 확인하세요.</p>
  <p class="note">한글·영문 고정 수치 일부만 합산합니다. 조건부 옵션, 범위, 복합 옵션은 원문을 확인하세요. 물리 DPS는 무기 표시 물리 피해의 평균에 초당 공격 횟수를 곱한 값으로, 최종 스킬 피해와 다릅니다.</p></section>`
  function update(){
   const both=clipboard.every(x=>x.trim()),read=clipboard.map(parseItem),dps=clipboard.map(physicalDPS)
@@ -238,7 +252,7 @@ function compare(){
    const delta=Math.round((b-a)*10)/10
    return `<tr><td>${label}</td><td>${a}${unit}</td><td>${b}${unit}</td><td class="${delta<0?'loss':'gain'}">${delta>0?'+':''}${delta}${unit?'%p':''}</td></tr>`
   })}</tbody></table><p class="note">읽히지 않은 값은 차이 계산에서 0으로 처리합니다. 아래 제외된 줄과 반드시 대조하세요.</p>`}
-  <div class="two">${html(read,(r,i)=>`<details><summary>${i?'후보':'현재'} · 합산한 옵션 ${r.matched.length}줄 / 기타 ${r.unknown.length}줄</summary><pre>${e(r.matched.join('\n')||'합산한 옵션 없음')}\n\n기타 원문 (속성 합산 제외)\n${e(r.unknown.join('\n'))}</pre></details>`)}</div>`
+  <div class="two">${html(read,(r,i)=>`<details><summary>${i?'후보':'현재'} · 합산한 옵션 ${r.matched.length}줄 / 기타 ${r.unknown.length}줄</summary><pre><span data-original>${e(r.matched.join('\n'))}</span>${r.matched.length?'':'합산한 옵션 없음'}</pre><small>기타 원문 (속성 합산 제외)</small><pre data-original>${e(r.unknown.join('\n'))}</pre></details>`)}</div>`
  }
  clipboard.forEach((v,i)=>$('#item'+i).oninput=ev=>{clipboard[i]=ev.target.value;update()})
  update()
@@ -263,7 +277,7 @@ function library(){
  </section>`
  let limit=40
  function update(){
-  const hits=list.filter(x=>(!filter||categories(x).includes(filter))&&match(q,x.name,x.en,...categories(x),x.type||'',x.desc||x.stats.join(' '),...(x.tags||[])))
+  const hits=list.filter(x=>(!filter||categories(x).includes(filter))&&match(q,x.name,x.en,...categories(x),x.type||'',x.desc||x.stats.join(' '),x.descEn||'',...(x.stats||[]),...(x.tags||[])))
   $('#count').textContent=collections[lib]+' · '+hits.length.toLocaleString()+'개'
   $('#library').innerHTML=html(hits.slice(0,limit),x=>`<button class="entry" data-detail="${x.id}">${badge(x,x.tags?'gem':'sword')}<span><b class="${x.type?'unique':''}">${e(x.name)}</b><em>${e(x.tags?x.tier+'등급':x.group)}</em><small>${e(x.desc||x.stats.join(' · '))}</small></span>${icon('right',16)}</button>`)||'<p>일치하는 항목이 없어요. 다른 단어로 검색하세요.</p>'
   $('#more').hidden=hits.length<=limit
@@ -290,7 +304,7 @@ function sources(){
  <article><h3>젬과 장비 · RePoE ${e(m.build)}</h3><p>스킬 젬 ${m.totals.skills}개 · 보조 젬 ${m.totals.supports}개 · 정신력 젬 ${data.spirits.length}개 · 기본 장비 ${m.totals.base}개 · 고유 장비 ${m.totals.unique}개</p>
  <p>PoE2DB 한국어 목록을 RePoE 영문명과 대조했습니다. 보조 젬 후보는 RePoE 자료이며 발동 예시와 패시브·장비 추천은 이 앱의 해설입니다. 모든 옵션과 드롭 가능 여부를 검증한 자료는 아닙니다.</p>
  ${link('https://repoe-fork.github.io/poe2/','RePoE')} · ${link('https://poe2db.tw/kr/Items','PoE2DB')} · ${link('https://poe2db.tw/kr/Spirit_Gems','정신력 젬')} · ${link('https://poe2db.tw/kr/Modifiers','장비 옵션')} · ${link('https://creativecommons.org/licenses/by-nc-sa/3.0/','위키 라이선스')}</article>
- <article><h3>게임과 독립적으로 실행</h3><p>게임 프로세스, 설치 파일, 입력, 화면, 로그, 클립보드를 감시하지 않습니다. 기기에 공개 자료와 갱신 설정, 직업·레벨·스킬·즐겨찾기·체크 목록과 전직·점수·젬 조합을 저장합니다. 직접 입력한 장비 원문과 진단 수치는 이 창에만 유지됩니다. AI는 직접 질문하거나 분석을 요청할 때, 또는 자동 분석을 켜고 젬이나 직업을 선택할 때 호출합니다. 젬 분석 결과는 기기에 저장하며 API 키는 창을 닫으면 지워집니다.</p>${link('https://www.pathofexile.com/developer/docs','GGG 개발자 정책')} · ${link('https://www.pathofexile.com/forum/view-forum/2212','공식 패치 안내')}</article>`)
+ <article><h3>게임과 독립적으로 실행</h3><p>게임 메모리·설치 파일·화면·로그에 접근하거나 게임으로 입력을 보내지 않습니다. 빠른 감정 단축키를 직접 켜야 하며 사용자가 단축키를 누른 경우에만 클립보드 텍스트를 한 번 읽습니다. Windows는 게임 창이 앞에 있을 때 복사 키 조합도 확인합니다. 기기에 공개 자료와 갱신 설정, 직업·레벨·스킬·즐겨찾기·체크 목록과 전직·점수·젬 조합을 저장합니다. 직접 입력한 장비 원문과 진단 수치는 이 창에만 유지됩니다. AI는 직접 질문하거나 분석을 요청할 때, 또는 자동 분석을 켜고 젬이나 직업을 선택할 때 호출합니다. 젬 분석 결과는 기기에 저장하며 API 키는 창을 닫으면 지워집니다.</p>${link('https://www.pathofexile.com/developer/docs','GGG 개발자 정책')} · ${link('https://www.pathofexile.com/forum/view-forum/2212','공식 패치 안내')}</article>`)
 }
 
 function contextForAI(){
@@ -309,8 +323,8 @@ function ai(plan){
  <label>모델 ID<input id="model" maxlength="150" placeholder="사용 가능한 모델 ID"></label></div>
  <label id="keyLabel">API 키<input type="password" id="key" placeholder="앱을 종료하면 키가 지워집니다" autocomplete="off" maxlength="2048"></label>
  <p class="note" id="privacy"></p>
- <details><summary>함께 보낼 가이드 자료 확인</summary><pre>${e(guide)}</pre></details>
- <label>질문<textarea id="question" maxlength="900">${plan?'이 후보 중 보스전에서 공격과 생존의 균형이 좋은 배분을 선택하고 이유를 알려주세요.':'이 스킬로 처음 시작할 때 어떤 순서로 공격하고 어떤 장비를 먼저 보면 좋을까요?'}</textarea></label>
+ <details><summary>함께 보낼 가이드 자료 확인</summary><pre data-original>${e(guide)}</pre></details>
+ <label>질문<textarea id="question" maxlength="900">${e(localize(plan?'이 후보 중 보스전에서 공격과 생존의 균형이 좋은 배분을 선택하고 이유를 알려주세요.':'이 스킬로 처음 시작할 때 어떤 순서로 공격하고 어떤 장비를 먼저 보면 좋을까요?'))}</textarea></label>
  <button class="primary full" id="send">${icon('ai')}${plan?'질문하고 앱 트리에 표시':'질문 보내기'}</button><div id="response" aria-live="polite"></div>
  <p class="note">AI 답변에는 오류가 있을 수 있습니다. 게임 설명과 출처를 함께 확인하세요.</p>`)
  function choose(){
@@ -319,7 +333,7 @@ function ai(plan){
   $('#keyLabel').hidden=local;$('#key').value=sessionKeys[modelChoice]||''
   $('#privacy').textContent=local?'127.0.0.1의 Ollama에 질문과 가이드를 보냅니다. 설치된 로컬 모델명을 입력하세요. 클라우드 모델은 외부로 전송될 수 있습니다.':
   providers[modelChoice]+'에 질문과 가이드 자료를 전송하며 API 요금이 발생할 수 있어요. 게임 계정 정보나 비밀번호를 입력하지 마세요. 키는 이 앱 창의 메모리에만 보관됩니다.'
-  $('#response').textContent=''
+  $('#response').removeAttribute('data-original');$('#response').textContent=''
  }
  choose()
  $('#provider').onchange=ev=>{modelChoice=ev.target.value;choose()}
@@ -327,24 +341,26 @@ function ai(plan){
  $('#key').oninput=ev=>{sessionKeys[modelChoice]=ev.target.value}
  $('#send').onclick=async()=>{
   const button=$('#send'),result=$('#response')
+  result.removeAttribute('data-original')
   const model=$('#model').value.trim(),key=$('#key').value.trim(),question=$('#question').value.trim(),provider=modelChoice
   if(!model||(!key&&provider!=='ollama')||!question){result.textContent='모델 ID와 질문, 외부 AI 사용 시 API 키를 입력하세요.';return}
   aiAbort=new AbortController()
   const controls=[button,$('#provider'),$('#model'),$('#key'),$('#question')]
   controls.forEach(x=>x.disabled=true);result.textContent='답변을 기다리는 중…'
   try{
-   const r=await api('ask',{provider,model,key,question,guide,allocation:!!plan},aiAbort.signal)
+   const r=await api('ask',{language:language(),provider,model,key,question,guide,allocation:!!plan},aiAbort.signal)
    const text=await r.text()
    if(!result.isConnected)return
    if(plan){
     try{plan.apply(text);modal.close()}
     catch{result.textContent='후보 번호 또는 응답 형식을 확인할 수 없어 기존 배분을 유지했어요. 다시 질문해 주세요.'}
-   }else result.textContent=text
+   }else {result.setAttribute('data-original','');result.textContent=text}
   }catch(err){result.textContent=err.name==='AbortError'?'요청을 취소했습니다.':err.message}
   finally{controls.forEach(x=>x.disabled=false);result.scrollIntoView({block:'nearest'})}
  }
 }
 async function exit(){
+ quickGear?.stop()
  await saveQueue
  try{await api('quit',{})}catch{}
  aiAbort?.abort();sessionKeys={};clipboard=['','']
@@ -352,12 +368,13 @@ async function exit(){
  window.close()
 }
 const actions={
+ quickGear:()=>quickGear.open(),
  damage:()=>{buildGuide.showDamage();go('home');$('.lab-tabs')?.scrollIntoView()},volley:startVolley,leaveVolley:()=>go(demo.from),
  ai,pick,sources,glossary,exit,updates,close:()=>modal.close(),
  allSupports:()=>box('추천 보조 젬',html(skill.supports,supportRow)),
  gemSettings:()=>gemAI.settings(),
  forget:()=>{sessionKeys={};gemAI.cancel();$('#key').value='';$('#response').textContent='이 창에 보관한 모든 키를 지웠습니다.'},
- weapon:()=>{clipboard=[...example];compare()},armour:()=>{clipboard=[...armour];compare()},clear:()=>{clipboard=['',''];compare()}
+ weapon:()=>{clipboard=[...localizeExamples('weapon',example)];compare()},armour:()=>{clipboard=[...localizeExamples('armour',armour)];compare()},clear:()=>{clipboard=['',''];compare()}
 }
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('button')
@@ -400,7 +417,7 @@ function updateBadge(){
  badge.classList.toggle('loss',failed)
  badge.innerHTML=icon(busy?'down':failed?'info':'spark',17)+(busy?'패치 확인 중':failed?'갱신 확인 필요':status.applied?'패치 변경점':'패치 확인')
 }
-const dateLabel=t=>t?new Date(t*1000).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'아직 없음'
+const dateLabel=t=>t?localDate(t,{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'아직 없음'
 function impact(){
  if(!status.applied)return '<p>새 자료가 적용되면 선택한 스킬, 관련 보조 젬과 패시브에 어떤 변화가 있었는지 여기에 표시합니다.</p>'
  const {skills:changed={},spirits:buffs=[],nodes=[],ascendancies=[],items:equipmentIDs=[],supports:ids=[],previous}=status.changes

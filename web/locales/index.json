@@ -1,0 +1,4 @@
+[
+  {"code":"ko","label":"한국어","quickHeading":"유배자 길잡이  ·  아이템 비교","answerLanguage":"Korean","database":"kr","fallback":null},
+  {"code":"en","label":"English","quickHeading":"Exile Guide  ·  Quick gear check","answerLanguage":"English","database":"us","fallback":"ko"}
+]

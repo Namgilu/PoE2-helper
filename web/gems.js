@@ -107,7 +107,7 @@ export function mountGems(host,{list,current,profile,hasIntro,icon,e,match,selec
  const buttons=[...host.querySelectorAll('[data-family]')]
  function render(){
   const matches=list.filter(s=>(view.mode==='all'||(view.mode==='intro'?hasIntro(s):profile.saved.includes(s.id)))&&
-    match(view.text,s.name,s.en,...s.groups,...s.tags,...(selecting?[]:[s.desc])))
+    match(view.text,s.name,s.en,...s.groups,...s.tags,s.descEn||'',s.desc))
   const {sections,total,counts}=gemIndex(matches,view.group,main)
   get('.gem-count').textContent=`${label(view.group)} · ${total}개`
   const count=name=>name?counts.get(name)||0:matches.length

@@ -1,0 +1,37 @@
+#quickLaunch{font-size:13px;color:var(--soft);gap:6px}
+#quickLaunch.is-on,#quickState.is-on{color:var(--mint)}
+#quickLaunch.is-on:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mint)}
+#quickSheet{line-height:1.55}
+#quickSheet .qg-build,#quickSheet .qg-controls,#quickRegistered,#quickSheet .footrow,#quickSheet .qg-key,#quickSheet h3{display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap}
+#quickSheet .qg-build{font-size:15px;color:var(--mint);margin-bottom:14px}
+#quickSheet .qg-mode,#quickResult{border:1px solid #344454;border-radius:12px;padding:17px 19px;background:#0e1620}
+#quickSheet h3{margin:0}
+#quickSheet .qg-mode p,#quickSheet .qg-mode>small,#quickSheet>small{margin-top:9px}
+#quickSheet kbd{font:600 14px/1.8 system-ui;color:var(--gold);background:#202b36;border:1px solid #485461;border-bottom-width:2px;border-radius:5px;padding:2px 7px;white-space:nowrap}
+#quickSheet .qg-key{margin:12px 0 0;color:var(--soft)}
+#quickKey{width:auto;min-width:148px;margin:0;font-size:14px;padding:6px 9px}
+#quickGearToggle[aria-pressed=true]{color:var(--text);background:#263444;border-color:#475d6d}
+#quickState{font-weight:500;color:var(--dim)}
+#quickSheet .qg-manual{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+#quickSheet .qg-manual button{color:var(--gold)}
+#quickText{min-height:70px;margin:0;font-weight:500;font-size:14px;resize:vertical}
+#quickSheet .qg-controls,#quickRegistered:not(:empty){margin:8px 0}
+#quickSheet .qg-controls button,#quickRegistered button{font-size:13px;white-space:normal}
+#quickSheet #quickNotice:not(:empty),#quickInputInfo:not(:empty){margin:10px 0;color:var(--gold);font-size:14px}
+#quickResult{margin:13px 0;border-left:4px solid #7b95b1}
+#quickResult[data-tone=good]{border-left-color:var(--mint)}
+#quickResult[data-tone=warn]{border-left-color:var(--gold)}
+#quickResult h3{margin:6px 0 3px;font-size:18px}
+#quickResult p{margin:2px 0}
+#quickResult .subtle{font-size:12px}
+@media(max-width:1260px){#quickLaunch span{display:none}}
+@media(max-width:910px) and (min-width:520px){#quickLaunch span{display:inline}}
+@media(max-width:520px){
+ #quickSheet .qg-mode,#quickResult{padding:12px}
+ #quickSheet .qg-build{font-size:14px}
+ .gear-intro{flex-wrap:wrap}
+}
+@media(max-width:385px){.tools .ask svg,.tools .ask{font-size:11px}.tools{gap:6px}.tools .ask{padding:5px 7px}.brand{gap:4px}.brand strong{font-size:16px}}
+#quickSheet .qg-practice{margin-top:10px}
+#quickSheet .qg-practice summary{display:list-item;color:var(--mint)}
+#quickSample{min-height:80px;font-size:14px}

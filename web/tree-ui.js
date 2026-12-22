@@ -1,9 +1,10 @@
+import {language} from './locale.js'
 import {drawTree,nodeName,nodeStats} from './tree.js'
 import {ascGraph,ascTitle,branches} from './ascendancy.js'
 import {roles,targets} from './guide.js'
 import {optimize,parsePlanReply,validOrder,allocationModel} from './optimizer.js'
 
-const fmt=n=>Number(n.toFixed(2)).toLocaleString('ko-KR')
+const fmt=n=>Number(n.toFixed(2)).toLocaleString(language())
 export function makeTree({$,e,html,icon,options,top,heading,roleSelect,dbLink,link,state,release,render,save,match,ai,toast,preset,setTarget,goals,offlineGoals,rememberBuild}){
  let active='',spec='',selections={},session=null,expanded=false,runID=0,lastData,previousBase
  const cache=new Map()

@@ -1,0 +1,26 @@
+.toolbar,.language{display:flex;align-items:center}
+.toolbar{gap:14px}
+.tools{gap:13px}
+.bar nav{gap:clamp(12px,1.6vw,26px)}
+.language{position:relative;flex:none;margin:0;color:var(--soft)}
+.language svg{position:absolute;inset-inline-start:11px;pointer-events:none;color:var(--mint)}
+.language select{width:auto;min-width:114px;max-width:170px;padding-inline-start:35px;margin:0;font-size:13px;cursor:pointer;background-color:#101a22;border:1px solid #354552;border-radius:8px;line-height:1.4}
+.language select:hover{border-color:var(--mint)}
+html:not(:lang(ko)) body{word-break:normal;overflow-wrap:anywhere;letter-spacing:0}
+html:not(:lang(ko)) .title-line>span,html:not(:lang(ko)) .ko-detail{display:none}
+html:not(:lang(ko)) .brand strong{letter-spacing:-.025em}
+html:not(:lang(ko)) nav button{font-size:14px}
+html:not(:lang(ko)) :is(.lab-tabs,.shortcuts) button{line-height:1.3;white-space:normal}
+@media(min-width:911px) and (max-width:1240px){.brand span,#quickLaunch span,nav svg{display:none}.bar nav{gap:14px}.tools,.toolbar{gap:9px}.bar .brand strong{font-size:18px}}
+@media(max-width:1020px){.bar{height:auto;flex-wrap:wrap;padding-top:12px;gap:4px}.bar nav{order:3;flex-basis:100%;justify-content:space-evenly;height:48px;gap:5px}}
+@media(max-width:700px){.bar .brand span,#quickLaunch span{display:none}.tools,.toolbar{gap:8px}.bar .brand{gap:5px}.language select{min-width:84px;padding-inline-start:9px;--select-height:32px}.language svg{display:none}html:not(:lang(ko)) nav button{font-size:12px;white-space:normal;line-height:1.15;text-align:center}}
+@media(max-width:470px){.tools [data-do=sources]{display:none}.bar .brand strong{font-size:15px}.tools .ask{padding:4px 7px}.bar .brand img{width:25px}.tools .ask svg{display:none}}
+@media(max-width:360px){.bar .brand img{display:none}.toolbar{gap:5px}}
+@media(max-width:630px){
+ html:not(:lang(ko)) .lab-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ html:not(:lang(ko)) .lab-tabs button{justify-content:center;overflow-wrap:normal;padding:9px 5px}
+ html:not(:lang(ko)) .shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html:not(:lang(ko)) .shortcuts button{padding:9px 3px;gap:4px;overflow-wrap:normal}
+ #shortcutLevel{white-space:nowrap}
+}
+@media(max-width:380px){html:not(:lang(ko)) .shortcuts button{font-size:12px}}

@@ -1,3 +1,4 @@
+import {language,localize} from './locale.js'
 import {progression,assess,diagnose,simulate,craftPlan,currency,equipmentInfo,uniqueFor,acts,goals,elements,signed} from './planner.js'
 import {targets,roles,equipment} from './guide.js'
 import {nodeName,nodeStats} from './tree.js'
@@ -57,7 +58,7 @@ export function makePlanner({$,e,html,heading,top,icon,link,options,roleSelect,g
  function diagnosis(){
   const {profile,skill,data,supports,clipboard}=state()
   const recommended=Object.fromEntries(skill.supports.map(id=>[id,supports[id].name]))
-  const rest=Object.fromEntries(data.supports.filter(x=>!recommended[x.id]).sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(x=>[x.id,x.name]))
+  const rest=Object.fromEntries(data.supports.filter(x=>!recommended[x.id]).sort((a,b)=>localize(a.name,a.id).localeCompare(localize(b.name,b.id),language())).map(x=>[x.id,x.name]))
   const field=(key,title,ph,min=0,max=99999,step=1)=>input(key,title,build[key]??'',ph,min,max,step)
   $('#workbench').innerHTML=`<section class="panel" id="form">
    ${heading('shield','내 캐릭터',`<button class="subtle" id="demo">예시로 연습</button>`)}
@@ -223,4 +224,3 @@ export function makePlanner({$,e,html,heading,top,icon,link,options,roleSelect,g
  function resetSkill(){a='';b='';build={...build,support:'',cost:'',gem:1}}
  return {render,assessment,resetSkill}
 }
-

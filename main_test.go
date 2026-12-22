@@ -39,12 +39,13 @@ func TestLocalApp(t *testing.T) {
 	call("POST", origin+"/api/quit", "{}", token, "https://example.org", 403)
 	call("POST", origin+"/api/ask", "{}", "wrong", origin, 403)
 	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","key":"should-never-be-saved"}`, token, origin, 400)
+	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","language":"../wrong"}`, token, origin, 400)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("unexpected file")
 	}
-	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","done":["Spark:0"],"saved":["Ice-Tipped_Arrows"]}`, token, origin, 204)
+	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","language":"en","done":["Spark:0"],"saved":["Ice-Tipped_Arrows"]}`, token, origin, 204)
 	body := call("GET", origin+"/api/profile", "", token, origin, 200)
-	if !strings.Contains(body, "Spark:0") || strings.Contains(body, "key") {
+	if !strings.Contains(body, `"language":"en"`) || !strings.Contains(body, "Spark:0") || strings.Contains(body, "key") {
 		t.Fatal(body)
 	}
 	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark"}`, token, origin, 204)
@@ -61,7 +62,7 @@ func TestLocalApp(t *testing.T) {
 	if got := call("GET", origin+"/api/profile", "", token, origin, 200); got != body {
 		t.Fatal("invalid save replaced current settings")
 	}
-	for _, url := range []string{"app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "gear-ui.js", "gear-plan.js", "gear-plan.css", "gem-planner.js", "skill-rules.js", "volley.js", "gem-ai.js", "gem-ai.css", "guide.js", "tree.js", "app.css", "mark.svg", "atlas.png", "data/catalog.json"} {
+	for _, url := range []string{"locales/index.json", "locales/en/index.js", "locale.js", "i18n.js", "i18n.css", "app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "gear-ui.js", "quick-assess.js", "quick-gear.js", "quick-gear.css", "gear-plan.js", "gear-plan.css", "gem-planner.js", "skill-rules.js", "volley.js", "gem-ai.js", "gem-ai.css", "guide.js", "tree.js", "app.css", "mark.svg", "dropdown.svg", "atlas.png", "data/catalog.json"} {
 		if call("GET", origin+"/"+url, "", "", "", 200) == "" {
 			t.Fatal(url)
 		}

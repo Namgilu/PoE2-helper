@@ -1,3 +1,4 @@
+import {localizeExamples} from './locale.js'
 import {gearPlan,diagnoseGear,compareGear,uniquePreview,readGear,defenses,statusStats} from './gear-plan.js'
 import {signed} from './planner.js'
 
@@ -9,6 +10,16 @@ const defaults=()=>({
 })
 let session=defaults()
 let activeGroup=''
+// Use the player's real equipment, even if the comparison lesson is open.
+// Two ring slots are ambiguous unless the user selected one of them.
+export function quickEquipment(){
+ const {drafts,slot,status,settings}=session.demoBackup||session
+ return {status,settings,currentForSlot:group=>{
+  const entries=Object.entries(drafts).filter(([k,pair])=>k.endsWith('|'+group)&&pair[0]?.trim())
+  if(entries.length===1)return entries[0][1][0]
+  return drafts[slot+'|'+group]?.[0]||''
+ }}
+}
 export function gearDraft(){
  const [current='',candidate='']=session.drafts[session.slot+'|'+activeGroup]||[]
  return {current,candidate,slot:activeGroup}
@@ -127,7 +138,7 @@ export function mountGear(host,ctx){
  function render(){
   refresh()
   host.innerHTML=`<section class="gear-plan">
-   <div class="gear-intro"><h2>${icon('shield',20)} 부위별 장비 추천</h2><small>${e(skill.name)} · Lv. ${e(ctx.level)} · ${e(plans[0].group)} 기준</small></div>
+   <div class="gear-intro"><h2>${icon('shield',20)} 부위별 장비 추천</h2><small>${e(skill.name)} · Lv. ${e(ctx.level)} · ${e(plans[0].group)} 기준</small><button class="muted" data-do="quickGear">${icon('bolt',16)} 빠른 감정</button></div>
    <p class="note">부위를 선택하고 필요한 옵션부터 확인하세요. 스킬 계열로 장비 조합을 예시합니다. 실제 무기 제한과 장착 조건은 젬 상세에서 확인하세요. 모든 입력은 현재 창에서만 유지됩니다.</p>
    ${session.demoBackup?'<div class="gear-demo">장화 교체 연습 중 · 예시 수치입니다.<button class="muted" data-gaction="endExample">내 장비로 돌아가기</button></div>':''}
    ${diagnosis()}${slotPicker()}${slotSection()}
@@ -183,7 +194,7 @@ export function mountGear(host,ctx){
   if(gaction==='example'){
    if(!session.demoBackup){
     session={...defaults(),slot:'장화',statusOpen:true,comparisonOpen:true,
-     drafts:{'장화|장화':[...demo]},status:{...defaults().status,화염:80,냉기:52,번개:75,민첩:82,생명력:1300,target생명력:1500},
+     drafts:{'장화|장화':[...localizeExamples('boots',demo)]},status:{...defaults().status,화염:80,냉기:52,번개:75,민첩:82,생명력:1300,target생명력:1500},
      demoBackup:session}
    }
   }

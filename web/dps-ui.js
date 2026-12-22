@@ -1,3 +1,4 @@
+import {language,localize,localizeExamples} from './locale.js'
 import {mountVolleySheet} from './volley-sheet.js'
 import {chargeMods} from './charge-mods.js'
 import {inherentEffects} from './synergy.js'
@@ -10,7 +11,7 @@ import {gearDraft} from './gear-ui.js'
 const entries=Object.entries
 const types=Object.keys(channels)
 const keyed=fn=>Object.fromEntries(types.map(k=>[k,fn(k)]))
-const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(14)).toLocaleString('ko-KR',{maximumFractionDigits:2}):'—'
+const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(14)).toLocaleString(language(),{maximumFractionDigits:2}):'—'
 const signed=x=>Number.isFinite(x)?(x>0?'+':'')+fmt(x):'—'
 const pc=x=>Number.isFinite(x)?signed(x)+'%':'비교 불가'
 const unique=xs=>[...new Set(xs.filter(Boolean))]
@@ -53,7 +54,7 @@ export function makeDpsPanel(){
  const session=new Map()
  const worksheets=new Map()
  let catalog
- return function mount(host,ctx){
+ return function mount(host,ctx,preview=null){
   const {skill,data,profile,b,scenario,plan,audit,route,graph,icon,e,toast,heading}=ctx
   const boss=scenario==='boss',level=b.gemLevel
   const info=damageData(skill,level)
@@ -65,11 +66,13 @@ export function makeDpsPanel(){
   if(catalog!==data){session.clear();worksheets.clear();catalog=data}
   const key=[skill.id,profile.role,b.weapon,scenario].join(':')
   const fresh=()=>({...buildBase(info),level,includeGems:true,includeTree:true,itemA:'',itemB:'',example:false,measureType:'total',history:[],view:'base'})
-  if(!session.has(key)){
+  if(!preview&&!session.has(key)){
    if(session.size>=32)session.delete(session.keys().next().value)
    session.set(key,fresh())
   }
-  const x=session.get(key)
+  // One-shot equipment comparisons reuse the current model without changing
+  // either item, worksheet or active tab. Never cache the copied candidate.
+  const x=preview?{...(session.get(key)||fresh()),...preview}:session.get(key)
   if(level!==x.level){
    const change=buildBase(info)
    if(attack)for(const k of types){delete change[k+'Min'];delete change[k+'Max']}
@@ -89,6 +92,12 @@ export function makeDpsPanel(){
   const buffs=plan.spirits.filter(v=>v.selected)
   const hasBuff=id=>buffs.some(v=>v.id===id)
   const passiveData=passiveRows(ctx)
+  if(preview){
+   if(!attack||x.invalidFields||unsupported||info.shield||toxic)return null
+   const {a,other,items}=calculate()
+   if(!items.every(i=>i.isWeapon&&i.rate>0&&i.crit!=null&&!i.incompatible)||a.error||!other||other.error||!(a.total>0)||!Number.isFinite(other.total))return null
+   return {delta:other.total-a.total,line:'예상 스킬 DPS '+fmt(a.total)+' → '+fmt(other.total)+' ('+pc(changePct(a.total,other.total))+') · 일부 반영'}
+  }
   const tabs={base:'기본 수치',conditions:'발동 조건',enemy:'적·상태 이상',gear:'장비 교체',passives:'패시브별 효과',test:'실측 비교'}
   const pane=(name,contents)=>`<section data-dps-pane="${name}" class="dps-pane">${contents}</section>`
   const grid=s=>`<div class="dps-grid">${s}</div>`
@@ -175,7 +184,7 @@ export function makeDpsPanel(){
    }
   }
   let lastRecord
-  function renderResults(){
+  function calculate(inputError){
    const opts={power:x.power,frenzy:x.frenzy,banner:x.banner,conflux:x.conflux,maxMana:+x.maxMana,presence:+x.presence}
    const charged=projectileLimit&&x.modelCharges&&conditional.some(c=>x['gate-'+c.id])&&+x.charges>0
    function withCharge(record,mods){
@@ -196,7 +205,6 @@ export function makeDpsPanel(){
    const conditions=[...conditional,{id:'custom',more:+x.customGate}]
    const shared={...x,res:keyed(k=>x[k+'Res']),pen:keyed(k=>x[k+'Pen']),increases:keyed(k=>x[k+'Inc']),conversion:keyed(k=>x[k+'Convert']),
     active:Object.fromEntries(conditions.map(c=>[c.id,c.id==='custom'||!!x['gate-'+c.id]]))}
-   const inputError=all('[data-dps][type=number]').find(f=>!f.closest('[data-dps-pane="test"]')&&!f.validity.valid)
    const items=[itemStats(x.itemA,skill),itemStats(x.itemB,skill)]
    if(spell)for(const {mods} of items)if(mods.added){delete mods.added;mods.skipped.push('주문 추가 피해 배율을 확인할 수 없어 장비의 고정 추가 피해는 제외했습니다.')}
    const unavailable=unsupported?'이 젬은 별도 피해원이나 발동 구조가 필요합니다. 직접 명중 DPS 계산을 보류합니다.':
@@ -221,6 +229,12 @@ export function makeDpsPanel(){
     return calculateDPS(input,[...gems,...passives,item.mods],conditions)
    }
    const a=run(0),other=x.itemB.trim()?run(1):null
+   return {a,other,nodes,items,primary,charged,allGems,activeNodes,common,appliedNodes,run,withCharge}
+  }
+  function renderResults(){
+   const inputError=all('[data-dps][type=number]').find(f=>!f.closest('[data-dps-pane="test"]')&&!f.validity.valid)
+   x.invalidFields=!!inputError
+   const {a,other,nodes,items,primary,charged,allGems,activeNodes,common,appliedNodes,run,withCharge}=calculate(inputError)
    updateSheet?.(a.error?null:a.total,x.example)
    if($('#chargePreview'))$('#chargePreview').innerHTML=x.modelCharges?(a.charges>0?`<p>소모 ${a.charges}개 · 한도 ${a.limit}개 · 소모 보존 ${fmt(a.saved*100)}% · 충전당 효과 두 배 ${fmt(a.doubled*100)}% · ${a.supply==null?'수급 제한 없음':'예상 수급 초당 '+fmt(a.supply)+'개'}</p>`:'<small>격분 소모 조건과 기본 피해를 먼저 확인하세요.</small>'):''
    const warnings=unique([charged?'격분 충전 획득·보존·두 배 확률을 적용한 기대값입니다.':'',...(audit.warnings||[]),...(plan.warnings||[]),plan.remaining<0?'정신력 초과로 정신력 젬 효과는 계산에서 제외했습니다.':'',
@@ -299,7 +313,7 @@ export function makeDpsPanel(){
    input.oninput=()=>{
     const id=input.dataset.dps
     x[id]=input.type==='checkbox'?input.checked:input.value
-    if(id==='itemA'||id==='itemB')x.example=/연습 무기 [AB]/.test(x.itemA+x.itemB)
+    if(id==='itemA'||id==='itemB')x.example=/(?:연습 무기|Practice Weapon) [AB]/.test(x.itemA+x.itemB)
     renderResults()
    }
   }
@@ -309,8 +323,7 @@ export function makeDpsPanel(){
   for(const btn of all('[data-cmd]'))btn.onclick=()=>{
    switch(btn.dataset.cmd){
     case 'example':
-     x.itemA=samples[0].replace('종류: 활','종류: '+b.weapon)
-     x.itemB=samples[1].replace('종류: 활','종류: '+b.weapon)
+     ;[x.itemA,x.itemB]=localizeExamples('dps',samples).map(text=>text.replace('종류: 활','종류: '+b.weapon).replace('{weapon}',localize(b.weapon)))
      x.example=true
      if(toxic&&!(+x.fixedRate>0))x.fixedRate=1/15
      break

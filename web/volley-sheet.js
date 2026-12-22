@@ -1,7 +1,8 @@
+import {language} from './locale.js'
 import {measure} from './dps.js'
 
 const charges=[0,1,3]
-const fmt=n=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:3}):'—'
+const fmt=n=>Number.isFinite(n)?n.toLocaleString(language(),{maximumFractionDigits:3}):'—'
 const signed=n=>Number.isFinite(n)?(Math.abs(n)<.0005?'0':(n>0?'+':'')+fmt(n)):'—'
 const percent=n=>Number.isFinite(n)?signed(n)+'%':'—'
 const decimal=s=>/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(s.trim())&&+s<=1e15?+s:NaN

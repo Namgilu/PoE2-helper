@@ -1,3 +1,4 @@
+import {localize} from './locale.js'
 import {makeDpsPanel,synergyPanel} from './dps-ui.js'
 import {auditSynergy} from './synergy.js'
 import {ascTitle,branches,ascGraph} from './ascendancy.js'
@@ -169,7 +170,7 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
    const list=spirit?plan.spirits:plan.supports,chosen=spirit?spiritChosen:supportChosen
    const ids=spirit?'spiritIds':'supportIds'
    const normalize=s=>String(s).toLowerCase().replace(/\s+/g,'')
-   const hits=list.filter(row=>normalize(row.name+' '+row.desc+' '+row.reason).includes(normalize(filter)))
+   const hits=list.filter(row=>!filter||[row.name,row.desc,row.reason].some(text=>normalize(text).includes(normalize(filter))||normalize(localize(text,row.id)).includes(normalize(filter))))
    const shown=filter||expanded?hits:hits.slice(0,Math.max(6,chosen.length))
    const switcher=(s,key,parent='')=>`<input type="checkbox" data-choice="${key}" value="${e(s.id)}" aria-label="${e(s.name)} 선택" ${parent?`data-parent="${e(parent)}"`:''} ${s.selected?'checked':''} ${s.eligible===false&&!s.selected?'disabled':''}>`
    function supportLinks(row){
@@ -194,7 +195,7 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
     </section>
     <div class="lab-filter"><input type="search" id="labSearch" placeholder="${spirit?'정신력 젬':'보조 젬'} 이름 또는 효과로 검색" aria-label="추천 젬 검색" value="${e(filter)}"><small>${hits.length}개 중 ${shown.length}개 표시</small></div>
     <div class="lab-cards">${html(shown,row=>`<div class="lab-card ${row.selected?'picked':''}">
-     <div class="footrow"><label>${switcher(row,ids)}<b>${e(row.name)}</b></label><button class="subtle" data-detail="${e(row.id)}">젬 상세 ${icon('right',14)}</button></div>
+     <div class="footrow"><label>${switcher(row,ids)}<b data-entry="${e(row.id)}">${e(row.name)}</b></label><button class="subtle" data-detail="${e(row.id)}">젬 상세 ${icon('right',14)}</button></div>
      <small>${spirit?`기본 점유 ${e(row.cost??'확인 필요')}${row.minLevel?' · Lv. '+e(row.minLevel)+' 필요':''}`:`${e(row.tier)}등급${row.cost?' · 정신력 +'+e(row.cost):''}${row.costMultiplier?' · 자원 배율 '+e(row.costMultiplier)+'%':''}`}${row.eligible===false?' · 조건 확인 필요':''}</small>
      <p>${e(row.reason||row.desc)}</p>${row.caution?`<p class="lab-caution">${e(row.caution)}</p>`:''}${supportLinks(row)}
     </div>`)||note(list.length?'일치하는 젬이 없습니다.':'현재 자료에 연결 후보가 없습니다.')}</div>
@@ -273,5 +274,13 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
    allocate({branch,extra:b.extra,ascPoints:b.ascPoints,weapon:b.weapon})
   })
  }
- return {mount,goals,remember,reset,showDamage:()=>{tab='dps';filter='';expanded=false}}
+ function compareWeapons(itemA,itemB){
+  const {profile,data,skill,graph}=state(),b=profile.build
+  const analysis=analysisFor(b.branch,b.weapon)
+  const plan=planGems(data,skill,{...b,level:profile.level,analysis})
+  const scenario=b.focus==='boss'?'boss':'map'
+  const audit=auditSynergy({data,skill,analysis,plan,scenario,gemLevel:b.gemLevel,weapon:b.weapon})
+  return dps(null,{profile,data,skill,graph,b,analysis,plan,scenario,audit,route:getRoute()},{itemA,itemB,example:false})
+ }
+ return {mount,goals,remember,reset,compareWeapons,showDamage:()=>{tab='dps';filter='';expanded=false}}
 }

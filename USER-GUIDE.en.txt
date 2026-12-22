@@ -1,0 +1,23 @@
+Exile Guide 0.8.1 for Path of Exile 2
+Windows x64 and macOS 13 or later
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+Check GGG's current rules before use at https://www.pathofexile.com/developer/docs
+No account safety guarantee is offered. Use the guide and its estimates at your own discretion. To the extent permitted by law, its contributors accept no liability for account restrictions, lost items or currency, AI service charges or other losses resulting from use.
+
+Getting started
+1. Unzip the package and open ExileGuide.app on Mac or ExileGuide.exe on Windows. You can browse the bundled data and try the examples offline without signing in or opening the game.
+2. Choose English in the globe menu at the top right. Your language and build preferences are saved on this device. The default language is Korean.
+3. Choose a main skill and set your class, Ascendancy, level and Spirit. Select Spiral Volley example for a guided level 90 Deadeye exercise without AI. It leaves your own build unchanged.
+4. Check activation conditions and support compatibility. In Passive allocation, enter the points you actually have. Suggested paths are estimates and only appear in the guide.
+5. Use DPS check to compare scenarios. The Spiral Volley worksheet lets you record hits and timed samples. Print or save as PDF before closing. Your measurements and pasted item text stay in this window.
+6. Open Database to search by a Korean or English name or effect. Verify details in the game after updates. Some source lines can stay in Korean if a translation is unavailable.
+
+Checking gear
+Copy and paste two items into Compare Gear. Quick check can also evaluate a single item against your current build. Korean and English item text are supported. Review unrecognised lines and any changes to requirements or resistances yourself.
+Shortcuts are off by default. If enabled, copy an item yourself, then use Alt+Shift+G on Windows or Option+Shift+G on Mac. You can choose F9 or F10 instead. Some keyboards require Fn. On Windows, pressing Ctrl+C while the game is in front can also trigger the check. The shortcut can work in other apps. Disable it when you are done. The app does not send game input or access game files, memory, screens or logs.
+
+AI and data
+AI is optional. Check the data preview before you send a question. Your provider may charge for requests. API keys are kept in window memory. Never paste account credentials. Gem analysis results are cached separately by language, class, skill, provider and model. Changing language alone never calls a provider.
+Automatic updates check public sources while the app is running. English gem descriptions come from RePoE. Equipment translations are bundled and match known source lines. Updates may lag behind the game. The Apache License 2.0 covers only original source code. Game content, translations of that content and other non-code assets are excluded. See LICENSE, NOTICE.txt and THIRD_PARTY_LICENSES.md in the package.
+Use Exit at the bottom on Windows or close the app window on Mac.

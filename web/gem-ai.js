@@ -1,3 +1,4 @@
+import {language,localDate} from './locale.js'
 import {roles} from './guide.js'
 import {ascTitle} from './ascendancy.js'
 import {nodeName,nodeStats} from './tree.js'
@@ -19,13 +20,13 @@ export function factsPanel(x,e){
  return `<details class="gem-facts"><summary>세부 효과와 원문 · RePoE</summary>
  <ul>${x.facts.map(line=>{
   const label=explainLine(line)
-  return `<li>${label?e(label)+'<br>':''}${e(line)}</li>`
+  return `<li>${label?'<span class="ko-detail">'+e(label)+'<br></span>':''}${e(line)}</li>`
  }).join('')}</ul></details>`
 }
 
 export function makeGemAI({$,e,html,icon,api,box,options,modal,save,go,render,toast,dbLink,state,setProvider,focus}){
  let identity='',result,controller,timer,progress='',problem='',open=false
- const key=()=>JSON.stringify([state().catalogID,state().skill.id,state().profile.role,state().profile.analysis])
+ const key=()=>JSON.stringify([language(),state().catalogID,state().skill.id,state().profile.role,state().profile.analysis])
  const available=p=>p.provider==='ollama'||!!state().sessionKeys[p.provider]?.trim()
  function stop(){
   clearTimeout(timer);controller?.abort();controller=null;progress=''
@@ -68,7 +69,7 @@ export function makeGemAI({$,e,html,icon,api,box,options,modal,save,go,render,to
   progress=action==='inspect'?'저장된 결과 확인 중…':action==='remove'?'저장본 삭제 중…':'저장된 결과 확인 및 조건 분석 중…'
   paint()
   try{
-   const body={action,skill:skill.id,role:profile.role,catalog:catalogID,provider:p.provider,model:p.model}
+   const body={language:language(),action,skill:skill.id,role:profile.role,catalog:catalogID,provider:p.provider,model:p.model}
    if(ask&&p.provider!=='ollama')body.key=sessionKeys[p.provider].trim()
    const value=await (await api('gem-analysis',body,current.signal)).json()
    if(current.signal.aborted||key()!==identity)return
@@ -209,7 +210,7 @@ export function makeGemAI({$,e,html,icon,api,box,options,modal,save,go,render,to
   }
   const needsKey=p&&!available(p)
   const name=p?providers[p.provider]+' · '+p.model+' · '+(p.auto?'자동 분석':'수동 분석'):''
-  const status=record?(result.saved?(result.reused?'저장본 재사용':'기기에 저장됨')+' · '+new Date(record.created*1000).toLocaleString('ko-KR'):'저장 실패 · 현재 창에서만 표시'):
+  const status=record?(result.saved?(result.reused?'저장본 재사용':'기기에 저장됨')+' · '+localDate(record.created):'저장 실패 · 현재 창에서만 표시'):
    needsKey?'새 분석에는 API 키가 필요합니다. 저장본은 키 없이 볼 수 있어요.':p?'사용할 수 있는 저장본이 없습니다.':'젬의 특수 효과와 발동 조건을 분석해 패시브를 추천합니다. 저장한 분석은 다음에도 사용할 수 있어요.'
   const show=record&&open
   host.innerHTML=`<section class="gem-analysis">
