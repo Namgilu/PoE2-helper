@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -43,12 +45,45 @@ func TestLocalApp(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("unexpected file")
 	}
+	call("POST", origin+"/api/profile", `{"role":"Warrior","skill":"Boneshatter","lockedUnique":"Practice_Amulet","finderTags":["bleed","physical"]}`, token, origin, 204)
+	saved := call("GET", origin+"/api/profile", "", token, origin, 200)
+	if !strings.Contains(saved, `"lockedUnique":"Practice_Amulet"`) || !strings.Contains(saved, `"finderTags":["bleed","physical"]`) {
+		t.Fatal("missing build finder preferences")
+	}
+	for _, invalid := range []string{`"lockedUnique":"../bad"`, `"lockedUnique":"constructor"`, `"finderTags":["bleed","bleed"]`, `"finderTags":["<script>"]`, `"finderTags":[""]`} {
+		call("POST", origin+"/api/profile", `{`+invalid+`}`, token, origin, 400)
+	}
+	if got := call("GET", origin+"/api/profile", "", token, origin, 200); got != saved {
+		t.Fatal("rejected search overwrote profile")
+	}
 	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","language":"en","done":["Spark:0"],"saved":["Ice-Tipped_Arrows"]}`, token, origin, 204)
 	body := call("GET", origin+"/api/profile", "", token, origin, 200)
-	if !strings.Contains(body, `"language":"en"`) || !strings.Contains(body, "Spark:0") || strings.Contains(body, "key") {
+	if !strings.Contains(body, `"language":"en"`) || !strings.Contains(body, "Spark:0") || strings.Contains(body, "key") || strings.Contains(body, "savedUniques") {
 		t.Fatal(body)
 	}
+	profile := Profile{Role: "Witch", Skill: "Spark", Saved: []string{"Ice-Tipped_Arrows"}}
+	for _, item := range original(t).Items {
+		if item.Type != "" {
+			profile.SavedUniques = append(profile.SavedUniques, item.ID)
+		}
+	}
+	raw, err := json.Marshal(profile)
+	if err != nil || len(profile.SavedUniques) == 0 {
+		t.Fatal("missing unique items", err)
+	}
+	call("POST", origin+"/api/profile", string(raw), token, origin, 204)
+	for _, bad := range []string{`["../Quill_Rain"]`, `["Quill_Rain","Quill_Rain"]`, `[{"text":"item description"}]`} {
+		call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark","savedUniques":`+bad+`}`, token, origin, 400)
+	}
+	body = call("GET", origin+"/api/profile", "", token, origin, 200)
+	var restored Profile
+	if err := json.Unmarshal([]byte(body), &restored); err != nil || !slices.Equal(restored.SavedUniques, profile.SavedUniques) || !slices.Equal(restored.Saved, profile.Saved) {
+		t.Fatal("unique or skill favourites lost", err)
+	}
 	call("POST", origin+"/api/profile", `{"role":"Witch","skill":"Spark"}`, token, origin, 204)
+	if strings.Contains(call("GET", origin+"/api/profile", "", token, origin, 200), "savedUniques") {
+		t.Fatal("unique favourites were not cleared")
+	}
 	call("POST", origin+"/api/profile", `{"role":"Ranger","skill":"Spiral_Volley","build":{"branch":"Ranger1","focus":"boss","spirit":60,"supportIds":[],"spiritIds":["Wind_Dancer"],"spiritSupports":{"Wind_Dancer":["Blind_I"]}}}`, token, origin, 204)
 	body = call("GET", origin+"/api/profile", "", token, origin, 200)
 	for _, field := range []string{`"supportIds":[]`, `"Wind_Dancer":["Blind_I"]`, `"focus":"boss"`} {
@@ -66,6 +101,27 @@ func TestLocalApp(t *testing.T) {
 		if call("GET", origin+"/"+url, "", "", "", 200) == "" {
 			t.Fatal(url)
 		}
+	}
+}
+
+func TestProfileUniqueIDs(t *testing.T) {
+	p := Profile{Role: "Ranger", Skill: "Spiral_Volley"}
+	for _, invalid := range []string{"", "two words", "a%2Fb", "constructor", "prototype", "toString", "__proto__", strings.Repeat("x", 100)} {
+		p.SavedUniques = []string{invalid}
+		if p.valid() {
+			t.Errorf("accepted invalid unique ID %q", invalid)
+		}
+	}
+	p.SavedUniques = make([]string, 1000)
+	for i := range p.SavedUniques {
+		p.SavedUniques[i] = "Past_Item_" + strconv.Itoa(i)
+	}
+	if !p.valid() {
+		t.Fatal("saved IDs from another patch should remain valid")
+	}
+	p.SavedUniques = append(p.SavedUniques, "Quill_Rain")
+	if p.valid() {
+		t.Fatal("accepted too many saved uniques")
 	}
 }
 

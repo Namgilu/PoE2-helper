@@ -58,6 +58,7 @@ export const messages={
  '새 공개 자료와 추천을 반영했습니다.':'Updated public data and recommendations.','앱과의 연결을 확인하세요.':'Check your connection to the app.','앱에 포함된 자료 사용 중':'Using bundled data','저장 위치를 찾지 못해 내장 자료를 사용합니다':'Storage unavailable. Using bundled data.','저장 자료를 확인할 수 없어 검증된 자료로 복구했습니다':'Saved data could not be verified. Restored verified data.','새 앱에 포함된 젬 레벨별 자료 사용 중':'Using bundled gem level data.','공개 버전 변경 없음':'No new public version','새 자료를 적용했습니다':'New data applied','전체 대조 완료 · 자료 변경 없음':'Full check complete. No changes found.','공식 트리와 RePoE 버전 확인 중':'Checking official tree and RePoE versions','검사 중단 시 다음 실행에서 확인합니다':'Interrupted checks resume at next launch.','설정 저장 실패':'Could not save settings.','검사가 진행 중이거나 재시도 대기 중입니다. 수동 전체 검사는 10분 간격으로 가능합니다.':'A check is running or waiting to retry. Manual checks are available every ten minutes.'
 }
 export const patterns=[
+ [/^요구 레벨 (\d+) · 현재 (\d+)레벨$/,'Requires level $1 · Current level $2'],
  [/^후보 전체 보기 · (\d+)개$/,'Show all $1 candidates'],
  [/^레벨 (\d+) − 1 \+ 추가 (\d+)점$/,'Level $1 − 1 + $2 extra points'],
  [/^(\d+)장 보상$/,'Act $1 rewards'],[/^(\d+)칸$/,'$1 steps'],[/^(\d+)등급$/,'Tier $1'],[/젬 (\d+)레벨 예시/g,'Gem level $1 example'],[/젬 (\d+)레벨/g,'Gem level $1'],[/(\d+)등급/g,'Tier $1'],[/^(\d{4}-\d\d-\d\d)에 수집한 자료입니다. 패치 후에는 게임 안의 최신 설명을 우선하세요\.$/,'Data collected on $1. After a patch, use the latest in-game description.'],

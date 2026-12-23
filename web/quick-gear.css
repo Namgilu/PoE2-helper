@@ -35,3 +35,18 @@
 #quickSheet .qg-practice{margin-top:10px}
 #quickSheet .qg-practice summary{display:list-item;color:var(--mint)}
 #quickSample{min-height:80px;font-size:14px}
+
+.eff-item-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;margin-top:14px}
+.eff-item-pair:empty{display:none}
+.eff-item{margin-top:8px;border:1px solid #2f444c;border-radius:10px;background:#0d1820;padding:12px 14px;font-size:14px}
+.eff-item .footrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.eff-item .footrow button{color:var(--mint)}
+.eff-item .eff-line{display:flex;align-items:center;justify-content:space-between;gap:5px 10px;flex-wrap:wrap;padding:9px 0;width:100%;text-align:left;border-bottom:1px solid var(--line);white-space:normal;font-size:13px;font-weight:500;color:var(--soft)}
+.eff-item button.eff-line:hover{background:#192a34;color:var(--mint)}
+.eff-item .eff-line b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.eff-item .eff-number{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
+.eff-item .eff-stars{font-size:13px;letter-spacing:1px;color:var(--gold)}
+.eff-item .eff-stars span{color:#7a8b9b}
+.eff-item>small{font-size:12px;display:block;color:var(--dim);line-height:1.55;margin-top:6px}
+.eff-item .eff-warning{color:var(--gold)}
+@media(max-width:520px){.eff-item{padding:10px}.eff-item .eff-number{width:100%;justify-content:space-between}.eff-item .eff-line b{white-space:normal}}

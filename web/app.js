@@ -5,6 +5,10 @@ import {makeBuildGuide,buildSettings,clearGemChoices} from './build-guide.js'
 import {makeGemAI,factsPanel} from './gem-ai.js'
 import {volleyExample} from './volley.js'
 import {mountGems} from './gems.js'
+import {makeUniqueBook} from './unique-book.js'
+import {makeFinder} from './finder.js'
+import {weaponsFor,reconcileFinder,validChoice} from './finder-plan.js'
+import {mountItemEfficiency} from './efficiency-item.js'
 import {makePlanner} from './planner-ui.js'
 import {roles,steps,hasGuide,category,equipment,graphFor,targets,parseItem,physicalDPS,stats} from './guide.js'
 import {makeTree} from './tree-ui.js'
@@ -16,6 +20,7 @@ const html=(xs,fn)=>xs.map(fn).join('')
 const norm=s=>String(s).toLowerCase().replace(/[\s_']/g,'')
 const match=(q,...parts)=>!q||norm(parts.join(' ')).includes(norm(q))||parts.some(p=>norm(localize(p)).includes(norm(q)))
 const shapes={
+ chart:'M3 4v16h18M7 16v-5m5 5V5m5 11V8',
  compass:'M12 2a10 10 0 1 0 .01 0M16 8l-2.5 5.5L8 16l2.5-5.5Z',
  tree:'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 6a2 2 0 1 0 0-.01M16 4a2 2 0 1 0 0-.01M18 19a2 2 0 1 0 0-.01M2 19a2 2 0 1 0 0-.01M7.5 7.5l3 3m3 3 5 4m-5-7 3-5m-6 8-5 4',
  book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
@@ -49,6 +54,13 @@ let concern='damage'
 let clipboard=['',''],lib='skill',q='',filter='',modelChoice='openai',sessionKeys={},models={openai:'gpt-6.3-astra',gemini:'gemini-helium',claude:'',ollama:'gemma4'}
 let skills,supports,spirits,items,buildGuide,planner,treeUI,gemAI,catalogID,status={},checking=false
 let demo=null,quickGear
+const finder=makeFinder({e,html,icon,options,modal,box,dbLink,match,state:()=>({data,profile,skill}),apply:applyFinder})
+const uniqueBook=makeUniqueBook({e,html,box,icon,modal,options,dbLink,toast,save,detail,state:()=>({data,profile,skill}),getEfficiencyModel:()=>buildGuide.getEfficiencyModel()})
+function openEfficiency(option){
+ modal.close()
+ if(page!=='home'||demo)go('home')
+ buildGuide.openEfficiency(option)
+}
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),2700)}
 async function api(path,body,signal){
  const response=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Local-Session':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal})
@@ -68,9 +80,16 @@ async function install(catalog,settings){
  const index=xs=>Object.fromEntries(xs.map(x=>[x.id,x]))
  skills=index(data.skills);spirits=index(data.spirits||[]);supports=index(data.supports);items=index(data.items)
  profile={language:settings.language||"ko",analysis:settings.analysis||null,level:settings.level||1,act:settings.act||1,rewards:settings.rewards||[],skill:Object.hasOwn(skills,settings.skill)?settings.skill:'Lightning_Arrow',role:roles[settings.role]?settings.role:'Ranger',saved:settings.saved||[],done:settings.done||[]}
+ profile.savedUniques=settings.savedUniques||[]
  skill=skills[profile.skill]
  profile.build=buildSettings(data,profile,skill,settings.build)
  profile.otherBuild=settings.otherBuild?buildSettings(data,profile,skill,settings.otherBuild):null
+ profile.lockedUnique=settings.lockedUnique||''
+ profile.finderTags=settings.finderTags||[]
+ if(reconcileFinder(data,profile,skill)){
+  toast('현재 자료에 맞게 빌드 조건을 조정했습니다.')
+  save()
+ }
  buildGuide?.reset()
  graph=graphFor(data,profile.role)
  target=null
@@ -81,6 +100,7 @@ async function init(){
  await setupLanguages(profile.language,code=>{
   profile.language=code
   save()
+  if(page==='library'&&lib==='unique')library()
   gemAI.mount()
  },()=>toast('언어 파일을 불러오지 못했습니다.'))
  profile.language=language()
@@ -93,12 +113,12 @@ async function init(){
   setProvider:(provider,model)=>{modelChoice=provider;models[provider]=model},
   focus:(branch,id)=>{treeUI.focus(branch,id);go('tree')}})
  planner=makePlanner({$,e,html,heading,top,icon,link,options,roleSelect,go,save,state:()=>({skill,graph,profile,data,supports,clipboard})})
- buildGuide=makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,save,render,toast,
+ buildGuide=makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,save,render,toast,unlockUnique,
   getRoute:()=>treeUI.route(),switchTree:()=>treeUI.switchTree(),resetTree:()=>treeUI.reset(),state:()=>({profile,skill,data,graph,skills,clipboard}),
   focusNode:(branch,id)=>{treeUI.focus(branch,id);go('tree');$('.tree-grid')?.scrollIntoView({block:'nearest'})},
   allocate:settings=>{treeUI.prepare(settings);go('tree');$('#buildForm').requestSubmit()}})
  treeUI=createTree()
- quickGear=makeQuickGear({api,box,e,icon,toast,compareWeapons:buildGuide.compareWeapons,state:()=>({data,skill,profile,clipboard,demo})})
+ quickGear=makeQuickGear({api,box,e,icon,toast,compareWeapons:buildGuide.compareWeapons,getEfficiencyModel:buildGuide.getEfficiencyModel,openEfficiency,state:()=>({data,skill,profile,clipboard,demo})})
  $('nav').innerHTML=html(Object.entries(pages),([id,[i,title]])=>`<button data-page="${id}">${icon(i)}${title}</button>`)
  $('.tools').innerHTML=`<button data-do="quickGear" id="quickLaunch" title="장비 빠른 감정" aria-label="장비 빠른 감정">${icon('bolt',18)}<span>빠른 감정</span></button>
  <button data-do="sources" title="데이터 출처와 안전 안내" aria-label="데이터 출처와 안전 안내">${icon('info',20)}</button>
@@ -114,12 +134,43 @@ function createTree(lesson){
  if(lesson)return makeTree({...common,state:()=>lesson,setTarget:id=>{lesson.target=id},save:()=>{}})
  return makeTree({...common,save,
   state:()=>({data,skill,profile,graph,target,concern}),setTarget:id=>{target=id},
-  preset:()=>{profile.level=90;profile.skill='Toxic_Domain';profile.role='Ranger';skill=skills.Toxic_Domain;resetBuild();graph=graphFor(data,'Ranger');target=null;treeUI.reset();planner.resetSkill();save();gemAI.select()}})
+  preset:()=>{if(!canSwitch('Toxic_Domain'))return false;profile.level=90;profile.skill='Toxic_Domain';profile.role='Ranger';skill=skills.Toxic_Domain;resetBuild();graph=graphFor(data,'Ranger');target=null;treeUI.reset();planner.resetSkill();save();gemAI.select();return true}})
+}
+function canSwitch(id){
+ if(weaponsFor(data,profile,skills[id]).length)return true
+ box('고정 아이템과 맞지 않는 스킬입니다.',`<p>빌드 가이드에서 아이템 고정을 해제하거나 다른 스킬을 선택하세요.</p>
+  <button class="primary full" data-find-build="skill">스킬 젬으로 빌드 찾기</button>`)
+ return false
+}
+function unlockUnique(){
+ profile.lockedUnique=''
+ treeUI.reset();save();render()
+}
+function applyFinder(choice){
+ if(!validChoice(data,choice)||choice.level!==profile.level){
+  toast('자료가 변경되었습니다. 빌드 조건을 다시 선택하세요.');return
+ }
+ const old=profile.build,changed=choice.skill.id!==skill.id
+ if(changed||choice.role!==profile.role)profile.otherBuild=null
+ skill=skills[choice.skill.id]
+ Object.assign(profile,{skill:skill.id,role:choice.role,lockedUnique:choice.lockedUnique,finderTags:choice.tags})
+ profile.build=buildSettings(data,profile,skill,{...old,branch:choice.branch,weapon:choice.weapon,
+  gemLevel:changed?skill.tier:old.gemLevel,ascPoints:old.branch===choice.branch?old.ascPoints:0})
+ if(changed)clearGemChoices(profile.build)
+ profile.build.supportIds=undefined
+ reconcileFinder(data,profile,skill)
+ buildGuide.reset();treeUI.reset();planner.resetSkill()
+ graph=graphFor(data,profile.role);target=null
+ save();gemAI.select();go('home')
+ toast('선택한 빌드를 적용했습니다.')
 }
 function resetBuild(){
  profile.build=buildSettings(data,profile,skill,{...profile.build,weapon:skill.groups[0],gemLevel:skill.tier})
  profile.otherBuild=null
  clearGemChoices(profile.build)
+ const previousTags=profile.finderTags.length
+ reconcileFinder(data,profile,skill)
+ if(previousTags&&!profile.finderTags.length)toast('새 스킬과 맞지 않아 태그 선택을 해제했습니다.')
  buildGuide.reset()
 }
 function startVolley(){
@@ -176,7 +227,7 @@ function trouble(){
 }
 function home(){
  const picks=targets(skill,graph,concern)
- $('#main').innerHTML=`<section class="hero">
+ $('#main').innerHTML=`${finder.menu()}<section class="hero">
  <div class="hero-body"><div class="kicker"><span></span>주력 스킬 <i></i> ${e(skill.groups.join(' · '))} · ${skill.tier}등급</div>
  <div class="title-line"><h1>${e(skill.name)}</h1><span>${e(skill.en)}</span>${star(skill)}</div>
  ${tags(skill.tags)}
@@ -208,6 +259,7 @@ const groupOptions=arr=>Object.fromEntries([...new Set(arr)].sort((a,b)=>localiz
 function detail(id){
  const x=skills[id]||supports[id]||spirits[id]||items[id]
  if(!x){toast("자료가 변경됐어요. 목록을 다시 확인하세요.");return}
+ if(x.type&&x===items[id])return uniqueBook.show(id)
  const gem=!!x.tags
  box(x.name,`<div class="details"><div class="row">${badge(x,gem?'gem':'sword')}<div><b>${e(x.en)}</b><small>${gem?e(spirits[id]?'정신력 젬':x.groups?.join(' · ')||'보조 젬')+' · '+x.tier+'등급':e((x.type?'고유 장비 · '+x.type:'기본 장비')+' · '+x.group)}</small></div></div>
  ${gem?tags(x.tags)+`<p data-entry="${e(x.id)}">${e(x.desc)}</p>`:`<p>${e(x.req?'요구 사항 · '+x.req:'요구 사항 표기 없음')}</p><ul>${html(x.stats,t=>`<li>${e(t)}</li>`)}</ul>`}
@@ -217,6 +269,7 @@ function detail(id){
  ${x.groups?`<p class="note">등급은 젬을 새기는 기준입니다. 캐릭터의 요구 레벨과 다를 수 있어요. 무기 제한과 레벨별 소모량은 아래 원문을 확인하세요.</p>`:''}
  <div class="footrow">${dbLink(x,'PoE2DB 상세')}<small>${data.meta.date} 수집</small></div>
  ${!demo&&id==='Spiral_Volley'?'<button class="muted full" data-do="volley">AI 없이 나선 사격 공세 예시 보기</button>':''}
+ ${!demo&&skills[id]&&!skills[id].unreviewed?`<button class="subtle full" data-find-build="skill" data-find-id="${e(id)}">이 스킬로 빌드 찾기 ${icon('right')}</button>`:''}
  ${!demo&&skills[id]&&skill.id!==id?`<button class="primary full" data-select="${id}">이 스킬로 빌드 보기 ${icon('arrow')}</button>`:''}
  </div>`)
  $('#dialogTitle').dataset.entry=id
@@ -240,11 +293,12 @@ function compare(){
  <section class="panel"><div class="footrow"><b>${e(skill.name)} · ${e(equipment(skill,data.items).focus)}</b>
  <div class="row wrap-buttons"><button class="subtle" data-do="weapon">무기 예시</button><button class="subtle" data-do="armour">방어구 예시</button><button class="subtle" data-do="clear">비우기</button></div></div>
  <div class="two">${html(['현재 장비','교체 후보'],(label,i)=>`<label>${label}<textarea maxlength="12000" id="item${i}" spellcheck="false" placeholder="이곳에 ${label} 설명을 붙여넣으세요.">${e(clipboard[i])}</textarea></label>`)}</div>
- <div id="results"></div></section>
+ <div id="results"></div><div id="compareEfficiency"></div></section>
  <section class="panel spacing">${heading('info','장비를 볼 때 기억할 것')}<p><span>${e(equipment(skill,data.items).why)}</span> 같은 수치라도 무기에만 적용되는 옵션과 캐릭터 전체에 적용되는 옵션이 있어요. 장착 요구 능력치도 꼭 확인하세요.</p>
  <p class="note">한글·영문 고정 수치 일부만 합산합니다. 조건부 옵션, 범위, 복합 옵션은 원문을 확인하세요. 물리 DPS는 무기 표시 물리 피해의 평균에 초당 공격 횟수를 곱한 값으로, 최종 스킬 피해와 다릅니다.</p></section>`
  function update(){
   const both=clipboard.every(x=>x.trim()),read=clipboard.map(parseItem),dps=clipboard.map(physicalDPS)
+  mountItemEfficiency($('#compareEfficiency'),{current:clipboard[0],candidate:clipboard[1],skill,e,icon,getEfficiencyModel:buildGuide.getEfficiencyModel,openEfficiency})
   const rows=stats.map((label,i)=>[label,read[0].values[i],read[1].values[i],i>1?'%':'']).filter(r=>r[1]!==undefined||r[2]!==undefined)
   if(dps.every(x=>x!=null))rows.unshift(['무기 물리 DPS',...dps,''])
   $('#results').innerHTML=`${planner.assessment()}<h3>교체 시 변화</h3>${!both?'<p>두 칸을 모두 채우면 자동으로 비교합니다.</p>':!rows.length?'<p>비교할 수 있는 고정 옵션이 없어요. 아래 원문을 확인해 주세요.</p>':
@@ -257,17 +311,24 @@ function compare(){
  clipboard.forEach((v,i)=>$('#item'+i).oninput=ev=>{clipboard[i]=ev.target.value;update()})
  update()
 }
-const collections={skill:'스킬 젬',support:'보조 젬',spirit:'정신력 젬',base:'기본 장비',unique:'고유 장비'}
+const collections={skill:'스킬 젬',support:'보조 젬',spirit:'정신력 젬',base:'기본 장비',unique:'고유 아이템'}
 function library(){
- const list=lib==='support'?data.supports:lib==='spirit'?data.spirits:data.items.filter(x=>!!x.type===(lib==='unique'))
- const categories=x=>x.groups||x.tags||[x.group]
  const tabs=`<div class="segments">${html(Object.entries(collections),([k,v])=>`<button data-lib="${k}" aria-pressed="${k===lib}">${v}</button>`)}</div>`
- const title=top('게임 도감','이름이나 효과를 검색하고 항목을 눌러 원문과 조건을 확인하세요.',`<button class="muted" data-do="sources">${icon('info')}수집 정보</button>`)
+ const sources=`<button class="muted" data-do="sources">${icon('info')}수집 정보</button>`
+ if(lib==='unique'){
+  $('#main').innerHTML=top('고유 아이템 백과사전','이름과 옵션으로 찾고, 두 아이템의 효과와 착용 조건을 비교하세요.',sources)+
+   `<section class="panel uq-panel">${tabs}<div id="uniqueBook"></div></section>`
+  uniqueBook.mount($('#uniqueBook'))
+  return
+ }
+ const title=top('게임 도감','이름이나 효과를 검색하고 항목을 눌러 원문과 조건을 확인하세요.',sources)
  if(lib==='skill'){
   $('#main').innerHTML=title+`<section class="panel gem-panel">${tabs}<div class="gem-browser"></div></section>`
   showGems($('#main .gem-browser'),false,libraryView)
   return
  }
+ const list=lib==='support'?data.supports:lib==='spirit'?data.spirits:data.items.filter(x=>!x.type)
+ const categories=x=>x.groups||x.tags||[x.group]
  const choices=groupOptions(list.flatMap(categories))
  $('#main').innerHTML=title+`
  <section class="panel">
@@ -383,13 +444,20 @@ document.addEventListener('click',ev=>{
  if(d.page){if(d.page==='tree'){target=null;treeUI.base()};go(d.page)}
  if(d.concern){concern=d.concern;target=null;render()}
  if(d.do)actions[d.do]()
- if(d.select){profile.skill=d.select;skill=skills[d.select];resetBuild();planner.resetSkill();treeUI.reset();target=null;save();gemAI.select();go(page==='tree'?'tree':'home')}
+ if(d.findBuild)finder.open(d.findBuild,d.findId)
+ if(d.unlockUnique!==undefined)unlockUnique()
+ if(d.clearTags!==undefined){profile.finderTags=[];treeUI.reset();save();render()}
+ if(d.select&&canSwitch(d.select)){profile.skill=d.select;skill=skills[d.select];resetBuild();planner.resetSkill();treeUI.reset();target=null;save();gemAI.select();go(page==='tree'?'tree':'home')}
  if(d.star){
   const saved=profile.saved.includes(d.star)
   profile.saved=saved?profile.saved.filter(x=>x!==d.star):[...profile.saved,d.star]
   save();b.outerHTML=star(skill);toast(saved?'즐겨찾기에서 삭제했어요.':'스킬 선택의 즐겨찾기에 저장했어요.')
  }
  if(d.detail)detail(d.detail)
+ if(d.uniqueGem)uniqueBook.inspect(b)
+ if(d.efficiency!==undefined)openEfficiency()
+ if(d.uniqueSave)uniqueBook.favorite(d.uniqueSave)
+ if(d.uniqueGroup){uniqueBook.browse(d.uniqueGroup);lib='unique';go('library')}
  if(d.node){
   if(demo){demo.target=d.node;render()}
   else {target=d.node;if(page==='tree')render();else {treeUI.base();go('tree')}}

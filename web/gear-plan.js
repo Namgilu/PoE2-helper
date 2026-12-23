@@ -1,11 +1,12 @@
 import {equipmentInfo, uniqueFor} from './planner.js'
 import {stats} from './guide.js'
+import {uniqueBlocksSkill} from './unique-skills.js'
+import {conflictsWithLock,lockLayout,mainChoices,shieldGroups} from './finder-lock.js'
 
 // Character requirements and the level of an item base are separate inputs.
 // Use affix data from this catalog, never a tier inferred from character level.
 export const defenses={str:'방어도',dex:'회피',int:'에너지 보호막',str_dex:'방어도 + 회피',str_int:'방어도 + 보호막',dex_int:'회피 + 보호막',str_dex_int:'세 방어 혼합'}
 const armor=new Set(['장갑','장화','갑옷','투구'])
-const weapons={활:'활',석궁:'쇠뇌',검:'한손 검',철퇴:'양손 철퇴',창:'창',육척봉:'육척봉',원시:'부적','단검 및 덫':'단검'}
 const offHands={활:'화살통',마법봉:'집중구',셉터:'거대 방패',단검:'버클러',창:'버클러','한손 검':'타지','한손 철퇴':'거대 방패'}
 const roles={Warrior:'str',Witch:'int',Sorceress:'int',Ranger:'dex',Huntress:'dex',Duelist:'str_dex',Monk:'dex_int',Mercenary:'str_dex',Druid:'str_int',Shadow:'dex_int'}
 const elements=['화염','냉기','번개']
@@ -170,8 +171,7 @@ function context(ctx){
  const minion=t.has('소환수')&&!t.has('공격'),trap=t.has('덫'),spell=t.has('주문')&&!minion
  const special=/방패/.test(skill.desc)&&family==='철퇴'
  const mayAttack=t.has('공격')
- const main=trap?'덫':special?'한손 철퇴':weapons[family]||(minion?'셉터':'마법봉')
- const allowed=main==='마법봉'?['마법봉','지팡이']:main==='한손 검'?['한손 검','양손 검']:main==='양손 철퇴'?['양손 철퇴','한손 철퇴']:[main]
+ const allowed=mainChoices(skill,family)
  const mechanic=expr=>expr.test(source)
  const charges=['격분','권능','인내'].filter((type,i)=>mechanic(new RegExp(type+' 충전|'+['Frenzy','Power','Endurance'][i]+' Charge','i')))
  const ailments=['중독','점화','출혈'].filter(k=>t.has(k)||skill.desc.includes(k))
@@ -182,20 +182,25 @@ function context(ctx){
 }
 export function gearSlots(ctx,settings={}){
  const p=context(ctx)
- const main=p.allowed.includes(settings.main)?settings.main:p.allowed[0],aux=offHands[main]
- const slots=[{id:'main',group:main,title:main,choices:p.allowed}]
+ const item=ctx.lockedUnique&&ctx.data.items.find(i=>i.id===ctx.lockedUnique)
+ const lock=item&&lockLayout(item,ctx.skill,p.family)
+ const main=lock?.main||(p.allowed.includes(settings.main)?settings.main:p.allowed[0]),aux=lock?.off||offHands[main]
+ const slots=[{id:'main',group:main,title:main,choices:lock?.main?[main]:p.allowed}]
  if(aux){
-  const choices=['화살통','집중구'].includes(aux)?[aux]:['거대 방패','타지','문양 방패','버클러']
+  const choices=lock?.off||['화살통','집중구'].includes(aux)?[aux]:[...shieldGroups]
   const group=choices.includes(settings.off)?settings.off:aux
   slots.push({id:'off',group,title:group,choices})
  }
  for(const group of ['투구','갑옷','장갑','장화','목걸이','반지','반지','허리띠']){
+  if(lock&&group==='갑옷'&&item.stats.includes('상체 방어구 사용 불가'))continue
   const index=group==='반지'?1+slots.filter(s=>s.group==='반지').length:''
   const id=group+index
+  if(lock&&id==='반지2'&&item.stats.includes('다른 반지 사용 불가'))continue
   const attrs=Object.keys(defenses).filter(k=>ctx.data.affixes?.[group+'_'+k])
   const def=armor.has(group)?attrs.includes(settings[id])?settings[id]:roles[ctx.role]||'dex':null
   slots.push({id,group,title:group+(index?' '+index:''),def,attrs})
  }
+ if(lock)slots.find(slot=>slot.id===lock.slot).lockedItem=item
  return slots
 }
 
@@ -280,6 +285,7 @@ function rareOptions(pool,p,gaps,limit,main){
 // Scores order comparisons within a single slot. No stat is treated as an
 // unconditional DPS multiplier. Display each source line and risk explicitly.
 function uniqueOption(item,p,ctx,gaps){
+ if(uniqueBlocksSkill(item,ctx.skill))return null
  const rules=[]
  const want=(weight,pattern,why)=>rules.push({weight,pattern,why})
  for(const name of p.charges){
@@ -343,13 +349,16 @@ function uniqueOption(item,p,ctx,gaps){
 export function gearPlan(ctx,settings={},status={}){
  const p=context(ctx),gaps=diagnoseGear(status)
  const slots=gearSlots(ctx,settings)
+ const fixed=slots.find(s=>s.lockedItem)?.lockedItem
  const pools=new Map()
  for(const item of ctx.data.items){
   if(!item.type||item.partial||item.unreviewed)continue
+  if(item===fixed||conflictsWithLock(fixed,item))continue
   if(!pools.has(item.group))pools.set(item.group,[])
   pools.get(item.group).push(item)
  }
  return slots.map(slot=>{
+  if(slot.lockedItem)return {...slot,required:[],optional:[],rows:[],uniques:[]}
   const key=slot.group+(slot.def?'_'+slot.def:'')
   const raw=ctx.data.affixes?.[key]||[]
   const ilvl=settings.limits?.[slot.id]

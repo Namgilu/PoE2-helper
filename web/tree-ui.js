@@ -2,6 +2,7 @@ import {language} from './locale.js'
 import {drawTree,nodeName,nodeStats} from './tree.js'
 import {ascGraph,ascTitle,branches} from './ascendancy.js'
 import {roles,targets} from './guide.js'
+import {weaponsFor} from './finder-plan.js'
 import {optimize,parsePlanReply,validOrder,allocationModel} from './optimizer.js'
 
 const fmt=n=>Number(n.toFixed(2)).toLocaleString(language())
@@ -64,6 +65,7 @@ export function makeTree({$,e,html,icon,options,top,heading,roleSelect,dbLink,li
    if(demo){spec='Ranger1';form={extra:24,ascPoints:8,weapon:'활',goals:goals(spec)}}
   }
   const available=branches(data,profile.role).filter(([id])=>!demo||id==='Ranger1')
+  const weapons=weaponsFor(data,profile,skill)
   if(!available.some(([id])=>id===spec))active=spec=''
   const a=data.ascendancies[active],asc=a?ascGraph(a,selections):null
   const g=asc||graph,picks=asc?[]:targets(skill,graph,state().concern)
@@ -91,7 +93,7 @@ export function makeTree({$,e,html,icon,options,top,heading,roleSelect,dbLink,li
    ${field('bonusPoints','추가 포인트',form.extra??0,60)}
    <label>전직<select id="buildAsc"><option value="">전직 미선택</option>${options(ascOptions,spec)}</select></label>
    ${field('ascPoints','전직 포인트',form.ascPoints??(spec?8:0),8)}
-   <label>젬 계열<select id="buildWeapon">${options(Object.fromEntries(skill.groups.map(k=>[k,k])),form.weapon||skill.groups[0])}</select></label>
+   <label>젬 계열<select id="buildWeapon">${options(Object.fromEntries(weapons.map(k=>[k,k])),form.weapon||weapons[0])}</select></label>
    </div>
    <div class="build-inputs">
    ${field('critical','치명타 확률 (%)',form.crit??5,100)}
@@ -202,7 +204,7 @@ export function makeTree({$,e,html,icon,options,top,heading,roleSelect,dbLink,li
   $('#buildAsc').onchange=ev=>{$('#ascPoints').value=ev.target.value?8:0;formula()}
   if($('#clearBuild'))$('#clearBuild').onclick=()=>{session=null;setTarget(null);render()}
   if($('#toxicExample'))$('#toxicExample').onclick=()=>{
-   preset()
+   if(!preset())return
    spec='Ranger1';active='';expanded=true;form={extra:24,ascPoints:8,weapon:'활',phys:100}
    render();$('#buildForm').requestSubmit()
   }

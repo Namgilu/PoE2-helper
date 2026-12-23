@@ -7,6 +7,8 @@ import {damageData} from './damage-data.js'
 import {nodeMods,gemMods,itemStats} from './dps-mods.js'
 import {nodeName} from './tree.js'
 import {gearDraft} from './gear-ui.js'
+import {localIncreases} from './efficiency.js'
+import {mountEfficiency} from './efficiency-ui.js'
 
 const entries=Object.entries
 const types=Object.keys(channels)
@@ -73,6 +75,7 @@ export function makeDpsPanel(){
   // One-shot equipment comparisons reuse the current model without changing
   // either item, worksheet or active tab. Never cache the copied candidate.
   const x=preview?{...(session.get(key)||fresh()),...preview}:session.get(key)
+  const weaponHeader=()=>[x.itemA,x.physMin,x.physMax,x.rate,x.crit].join('\n')
   if(level!==x.level){
    const change=buildBase(info)
    if(attack)for(const k of types){delete change[k+'Min'];delete change[k+'Max']}
@@ -92,6 +95,21 @@ export function makeDpsPanel(){
   const buffs=plan.spirits.filter(v=>v.selected)
   const hasBuff=id=>buffs.some(v=>v.id===id)
   const passiveData=passiveRows(ctx)
+  if(preview?.snapshot||ctx.efficiency){
+   const snapshot=(practice=false)=>{
+    const {model,a}=calculate(null,practice)
+    const inferred=practice?{localInc:0,localSpeedInc:0,localCritInc:0}:x.itemA.trim()?localIncreases(x.itemA):{}
+    const overrides=!preview?.replaceWeapon&&x.local?.source===weaponHeader()?x.local.values:{}
+    return {...model,...inferred,...(practice?{}:overrides),attack,spell,skill,weapon:b.weapon,
+     itemA:practice?'':x.itemA,shield:!!info.shield,example:x.example||practice,error:x.invalidFields?'DPS 검증의 입력 범위를 확인하세요.':a.error}
+   }
+   if(preview)return snapshot()
+   x.efficiency??={}
+   if(x.local?.source!==weaponHeader())delete x.local
+   return mountEfficiency(host,{...ctx,info,x,model:snapshot(),snapshot,
+    setLocal:values=>{x.local={source:weaponHeader(),values}},
+    openDps:pane=>{x.view=pane;ctx.showDps()}})
+  }
   if(preview){
    if(!attack||x.invalidFields||unsupported||info.shield||toxic)return null
    const {a,other,items}=calculate()
@@ -184,7 +202,7 @@ export function makeDpsPanel(){
    }
   }
   let lastRecord
-  function calculate(inputError){
+  function calculate(inputError,practice=false){
    const opts={power:x.power,frenzy:x.frenzy,banner:x.banner,conflux:x.conflux,maxMana:+x.maxMana,presence:+x.presence}
    const charged=projectileLimit&&x.modelCharges&&conditional.some(c=>x['gate-'+c.id])&&+x.charges>0
    function withCharge(record,mods){
@@ -205,7 +223,7 @@ export function makeDpsPanel(){
    const conditions=[...conditional,{id:'custom',more:+x.customGate}]
    const shared={...x,res:keyed(k=>x[k+'Res']),pen:keyed(k=>x[k+'Pen']),increases:keyed(k=>x[k+'Inc']),conversion:keyed(k=>x[k+'Convert']),
     active:Object.fromEntries(conditions.map(c=>[c.id,c.id==='custom'||!!x['gate-'+c.id]]))}
-   const items=[itemStats(x.itemA,skill),itemStats(x.itemB,skill)]
+   const items=[itemStats(practice?'':x.itemA,skill),itemStats(x.itemB,skill)]
    if(spell)for(const {mods} of items)if(mods.added){delete mods.added;mods.skipped.push('주문 추가 피해 배율을 확인할 수 없어 장비의 고정 추가 피해는 제외했습니다.')}
    const unavailable=unsupported?'이 젬은 별도 피해원이나 발동 구조가 필요합니다. 직접 명중 DPS 계산을 보류합니다.':
     level<skill.tier?'주력 젬의 최소 등급 이상으로 젬 레벨을 올리세요.':
@@ -213,6 +231,7 @@ export function makeDpsPanel(){
     info.requiresRate&&!(+x.fixedRate>0)?'일반 속도만으로 타격 간격을 정할 수 없습니다. 실제 초당 발동 횟수를 입력하세요.':
     toxic&&!(+x.fixedRate>0)?'기본 수치에서 초당 농포 폭발 횟수를 입력하세요. 예를 들어 5초마다 한 번이면 0.2입니다.':
     conditional.some(c=>c.component&&!toxic&&x['gate-'+c.id])&&!x.componentOK?'해당 하위 효과의 기본 피해를 직접 입력하고 발동 조건에서 확인하세요.':''
+   let model
    function run(idx,passives=appliedNodes,gems=common){
     if(unavailable)return {error:unavailable}
     const item=items[idx]
@@ -222,14 +241,17 @@ export function makeDpsPanel(){
     if(weapon&&(info.shield||item.incompatible))return {error:'스킬 계열과 맞는 무기인지 확인하세요. 방패 공격은 방패 수치를 직접 입력하세요.'}
     if((idx?x.itemB:x.itemA).trim()&&!item.mods.applied.length)return {error:'이 장비에서 적용 가능한 수치를 읽지 못했습니다. 옵션과 표기 형식을 확인하세요.'}
     const input={...shared,base:weapon?item.base:keyed(k=>[x[k+'Min'],x[k+'Max']]),rate:weapon?item.rate:x.rate,crit:weapon?item.crit:x.crit}
+    if(practice)Object.assign(input,{base:{phys:[10,20]},rate:1.5,crit:5})
     if(weapon&&!Object.keys(item.base).length)return {error:'무기 상단에 표시된 피해 범위와 유형을 확인하세요.'}
     if(!(input.effectiveness>0))return {error:'기본 수치에서 스킬 피해 배율을 직접 확인해 주세요.'}
     if(!(input.fixedRate>0||input.rate>0))return {error:'초당 공격·시전 또는 발동 횟수가 필요합니다.'}
     if(input.crit==null||input.crit==='')return {error:'기본 치명타 확률을 입력하세요. 치명타를 제외하려면 0을 입력하세요.'}
-    return calculateDPS(input,[...gems,...passives,item.mods],conditions)
+    const mods=[...gems,...passives,item.mods]
+    if(!idx&&!model)model={input,mods,conditions}
+    return calculateDPS(input,mods,conditions)
    }
-   const a=run(0),other=x.itemB.trim()?run(1):null
-   return {a,other,nodes,items,primary,charged,allGems,activeNodes,common,appliedNodes,run,withCharge}
+   const a=run(0),other=!preview?.snapshot&&!ctx.efficiency&&x.itemB.trim()?run(1):null
+   return {a,model,other,nodes,items,primary,charged,allGems,activeNodes,common,appliedNodes,run,withCharge}
   }
   function renderResults(){
    const inputError=all('[data-dps][type=number]').find(f=>!f.closest('[data-dps-pane="test"]')&&!f.validity.valid)

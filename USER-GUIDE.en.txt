@@ -1,4 +1,4 @@
-Exile Guide 0.8.1 for Path of Exile 2
+Exile Guide 0.11.0 for Path of Exile 2
 Windows x64 and macOS 13 or later
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
@@ -12,6 +12,18 @@ Getting started
 4. Check activation conditions and support compatibility. In Passive allocation, enter the points you actually have. Suggested paths are estimates and only appear in the guide.
 5. Use DPS check to compare scenarios. The Spiral Volley worksheet lets you record hits and timed samples. Print or save as PDF before closing. Your measurements and pasted item text stay in this window.
 6. Open Database to search by a Korean or English name or effect. Verify details in the game after updates. Some source lines can stay in Korean if a translation is unavailable.
+7. In Database > Unique items, select Compare on each of two items, then Compare items to review requirements, benefits and drawbacks. Star items to save them in Favourites on this device.
+   Select Main skill to find related items. Expand a modifier in an item's details to see conditions and related active gems. Matches include drawbacks. Unverified combinations may be missing.
+
+Find a build
+1. In Build Guide, choose Find builds by unique item, Find builds by skill gem or Find builds by tag. You can lock one unique item.
+2. Open the Warrior + Bleeding example and add Melee. Results match all selected tags. Look for skills that need a separate source of chance to inflict Bleeding.
+3. Pick a class and skill, then optionally an Ascendancy. Preview supports, passive candidates, modifiers by slot and unique items.
+4. Apply build returns supports to automatic selection and shares the locked item and tags across Mapping and Boss fights. Enter your actual item rolls separately in DPS check. Your in-game gear and passives stay unchanged.
+
+Stat efficiency
+Open Build Guide > Stat efficiency. Test A and B separately against the same baseline. On a 10–20 physical damage weapon with no existing local increase, a 10% increase adds 1.5 on average and 1–3 added damage adds 2. Paste your own weapon in DPS check > Gear swap > Current gear A. Avoid adding modifiers already included in the displayed damage.
+Explore the graph, per-unit changes and equivalent values. Select a gear slot and choose Use as B to try a suggested roll. Estimates cover supported modifiers and run locally without AI.
 
 Checking gear
 Copy and paste two items into Compare Gear. Quick check can also evaluate a single item against your current build. Korean and English item text are supported. Review unrecognised lines and any changes to requirements or resistances yourself.

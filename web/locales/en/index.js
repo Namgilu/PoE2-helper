@@ -7,10 +7,20 @@ import * as skills from './skills.js'
 import * as gear from './gear.js'
 import * as dps from './dps.js'
 import * as tree from './tree.js'
+import * as uniques from './uniques.js'
+import * as uniqueSkills from './unique-skills.js'
+import * as finder from './finder.js'
+import * as finderAffixes from './finder-affixes.js'
+import * as finderTags from './finder-tags.js'
+import * as finderLock from './finder-lock.js'
+import * as efficiency from './efficiency.js'
+import * as engine from './efficiency-engine.js'
+import * as itemEfficiency from './efficiency-item.js'
+import * as slotEfficiency from './efficiency-slots.js'
 import equipment from './items.js'
 
 const hangul=/[가-힣]/
-const modules=[core,ai,skills,gear,dps,tree]
+const modules=[core,ai,skills,gear,dps,tree,uniques,uniqueSkills,efficiency,engine,itemEfficiency,slotEfficiency,finder,finderTags,finderLock,finderAffixes]
 const substitutions=modules.flatMap(part=>part.patterns||[])
 const labels=new Map(modules.flatMap(part=>Object.entries(part.messages)).reverse())
 const escapeRegexp=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
@@ -25,7 +35,11 @@ export function createPack(data){
   if(!n?.en)return
   if(n.kind!=='start')add(terms,nodeName(n),n.en)
   const stats=nodeStats(n)
-  if(stats.length===n.stats.length)stats.forEach((s,i)=>add(sentences,s,n.stats[i]))
+  // Multi-line passive descriptions can list effects in a different order.
+  // Keep the exact equipment translation when the same text occurs in both.
+  if(stats.length===n.stats.length)stats.forEach((s,i)=>{
+   if(!Object.hasOwn(equipment,s))add(sentences,s,n.stats[i])
+  })
   for(const o of n.choices||[])passive(o)
  }
  for(const n of Object.values(data.nodes))passive(n)

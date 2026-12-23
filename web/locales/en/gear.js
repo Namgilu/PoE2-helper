@@ -740,7 +740,6 @@ export const patterns=[
  [/^피해 ([\d.]+)% 감폭 옵션도 함께 확인하세요\.$/,'Check the $1% less damage modifier as well.'],
  [/^무기 물리 DPS /,'Weapon physical DPS '],
  [/ · 최종 스킬 피해는 별도 계산$/,' · Calculate final skill damage separately'],
- [/^요구 레벨 (\d+) · 현재 (\d+)레벨$/,'Requires level $1 · Current level $2'],
  [/^요구 레벨 (\d+) · 현재 착용 불가$/,'Requires level $1 · Cannot equip yet'],
  [/^후보 요구 레벨 (\d+) · 현재 (\d+)레벨$/,'Replacement requires level $1 · Current level $2'],
  [/^선택한 부위는 ([^·\n]{1,25})입니다\. 두 장비의 아이템 종류를 확인하세요\.$/,(_,g)=>'Selected slot · '+en(g)+'. Check the item class of both items.'],

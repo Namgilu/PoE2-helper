@@ -4,7 +4,7 @@
 .lab-config{grid-template-columns:1.1fr 1.35fr .88fr 1fr 1fr .85fr;border-radius:13px 13px 0 0;padding:16px 21px 17px;background:linear-gradient(120deg,#13212a,#121922)}
 .lab-config label,.lab-budget-fields label{min-width:0;color:var(--dim);font-size:13px}
 .lab-config label input:not([type=checkbox]),.lab-config select,.lab-budget-fields label input:not([type=checkbox]){padding:7px 10px;background-color:#0d151e;color:var(--text);font-weight:550}
-.lab-tabs{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;gap:0;background:#0f171f;border-top:0;border-radius:0 0 13px 13px;overflow:hidden}
+.lab-tabs{grid-template-columns:repeat(7,minmax(0,1fr));align-items:stretch;gap:0;background:#0f171f;border-top:0;border-radius:0 0 13px 13px;overflow:hidden}
 .lab-tabs button{padding:13px 5px;font-size:15px;color:var(--dim);border-bottom:2px solid transparent;position:relative}
 .lab-tabs button:hover{background:#14242b;color:var(--text)}
 .lab-tabs button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:linear-gradient(0deg,#193837,#13252c)}

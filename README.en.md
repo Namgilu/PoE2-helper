@@ -6,7 +6,7 @@
 
 <p align="center">
   See what makes a skill stronger in <strong>Path of Exile 2</strong> and what you might lose when you swap gear.<br>
-  <code>v0.8.1</code>　Windows x64 · macOS 13 or later　|　English · 한국어
+  <code>v0.11.0</code>　Windows x64 · macOS 13 or later　|　English · 한국어
 </p>
 
 <p align="center">
@@ -64,6 +64,18 @@ The guide opens in a browser or an Edge app window. The `-offline` flag skips au
 
 [Build a desktop package](docs/DEVELOPMENT.en.md#package) · [Plain-text guide](USER-GUIDE.en.txt)
 
+## Find a build
+
+Start on the **Build Guide** home screen with what you already know.
+
+| Your starting point | Where to begin |
+| --- | --- |
+| A piece of gear you want to keep | **Find builds by unique item** lets you lock one unique and choose a compatible skill. |
+| A favourite skill | **Find builds by skill gem** shows suggested supports and passives for your main gem. |
+| A playstyle | **Find builds by tag** lets you pick a class and combine tags such as Bleeding and Melee. |
+
+Try the **Warrior + Bleeding example**. Results match every selected tag. Check which skills need another source of chance to inflict Bleeding. [Preview and apply a build](docs/GUIDE.en.md#finder)
+
 <a id="example"></a>
 
 ## Try your first build with Spiral Volley
@@ -114,10 +126,13 @@ You can choose <kbd>F9</kbd> or <kbd>F10</kbd> on either platform. The shortcut 
 
 | Question | Where to go |
 | --- | --- |
+| Which skills and gear could I use for a Bleeding Warrior? | [Build finder · Lock a unique and combine tags](docs/GUIDE.en.md#finder) |
 | Which support and Spirit gems fit my skill? | [Build Guide · Triggers and gem combinations](docs/GUIDE.en.md#build) |
 | Which nodes can I reach with my remaining points? | [Passive Tree · Main tree and Ascendancy](docs/GUIDE.en.md#tree) |
 | Which campaign rewards did I miss? What should I upgrade next? | [Progression · Rewards, diagnostics, crafting and simulation](docs/GUIDE.en.md#planner) |
 | How does a new weapon or passive affect clearing and boss fights? | [DPS check · Gear and passive comparisons](docs/GUIDE.en.md#dps) |
+| Which skill gems can a unique item affect? | [Database · Find related gems and compare uniques](docs/GUIDE.en.md#uniques) |
+| Should my weapon have 10% increased physical damage or 1–3 added physical damage? | [Stat efficiency · Compare gains and rank modifiers by slot](docs/GUIDE.en.md#efficiency) |
 | Can I ask why a node was recommended and reuse the answer? | [AI analysis · Providers and saved results](docs/GUIDE.en.md#ai) |
 | Has a patch changed my skill or equipment? | [Database and update checks](docs/GUIDE.en.md#data) |
 

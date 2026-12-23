@@ -30,27 +30,53 @@ import (
 var assets embed.FS
 
 type Profile struct {
-	Language   string            `json:"language,omitempty"`
-	OtherBuild *BuildPreferences `json:"otherBuild,omitempty"`
-	Build      *BuildPreferences `json:"build,omitempty"`
-	Analysis   *gemPreferences   `json:"analysis,omitempty"`
-	Skill      string            `json:"skill"`
-	Role       string            `json:"role"`
-	Saved      []string          `json:"saved"`
-	Done       []string          `json:"done"`
-	Level      int               `json:"level"`
-	Act        int               `json:"act"`
-	Rewards    []string          `json:"rewards"`
+	Language     string            `json:"language,omitempty"`
+	OtherBuild   *BuildPreferences `json:"otherBuild,omitempty"`
+	Build        *BuildPreferences `json:"build,omitempty"`
+	Analysis     *gemPreferences   `json:"analysis,omitempty"`
+	Skill        string            `json:"skill"`
+	Role         string            `json:"role"`
+	Saved        []string          `json:"saved"`
+	SavedUniques []string          `json:"savedUniques,omitempty"`
+	LockedUnique string            `json:"lockedUnique,omitempty"`
+	FinderTags   []string          `json:"finderTags,omitempty"`
+	Done         []string          `json:"done"`
+	Level        int               `json:"level"`
+	Act          int               `json:"act"`
+	Rewards      []string          `json:"rewards"`
 }
 
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9_%.:-]{1,100}$`)
+var finderKey = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+func validItemID(id string) bool {
+	return slugPattern.MatchString(id) && id != "constructor" && id != "prototype" && id != "toString"
+}
 
 func (p Profile) valid() bool {
 	if !validLanguage(p.Language) || (p.OtherBuild != nil && !p.OtherBuild.valid()) || (p.Analysis != nil && !p.Analysis.valid()) || (p.Build != nil && !p.Build.valid()) {
 		return false
 	}
-	if len(p.Saved) > 500 || len(p.Done) > 1800 || len(p.Rewards) > 200 || p.Level < 0 || p.Level > 100 || p.Act < 0 || p.Act > 6 {
+	if len(p.Saved) > 500 || len(p.SavedUniques) > 1000 || len(p.Done) > 1800 || len(p.Rewards) > 200 || p.Level < 0 || p.Level > 100 || p.Act < 0 || p.Act > 6 {
 		return false
+	}
+	// A patch can remove an item. Its old ID must not invalidate the rest of the profile.
+	if p.LockedUnique != "" && !validItemID(p.LockedUnique) || len(p.FinderTags) > 32 {
+		return false
+	}
+	tags := make(map[string]bool, len(p.FinderTags))
+	for _, tag := range p.FinderTags {
+		if tags[tag] || !finderKey.MatchString(tag) {
+			return false
+		}
+		tags[tag] = true
+	}
+	seen := make(map[string]bool, len(p.SavedUniques))
+	for _, id := range p.SavedUniques {
+		if seen[id] || !validItemID(id) {
+			return false
+		}
+		seen[id] = true
 	}
 	for _, list := range [][]string{{p.Skill, p.Role}, p.Saved, p.Done, p.Rewards} {
 		for _, s := range list {
@@ -103,7 +129,7 @@ func app(host, token, profilePath string, alive *atomic.Int64, quit func(), upda
 		}
 		return err
 	})
-	for _, file := range []string{"locale.js", "i18n.js", "i18n.css", "app.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "skill-rules.js", "gem-planner.js", "gear-plan.js", "gear-ui.js", "quick-assess.js", "quick-gear.js", "quick-gear.css", "gear-plan.css", "volley.js", "gem-ai.js", "gem-ai.css", "gems.js", "gems.css", "guide.js", "tree.js", "tree-ui.js", "tree.css", "optimizer.js", "ascendancy.js", "planner.js", "planner-ui.js", "app.css", "planner.css", "atlas.png", "mark.svg", "dropdown.svg"} {
+	for _, file := range []string{"locale.js", "i18n.js", "i18n.css", "app.js", "finder.js", "finder.css", "finder-tags.js", "finder-lock.js", "finder-preview.js", "finder-plan.js", "build-guide.js", "dps.js", "dps-ui.js", "dps.css", "efficiency.js", "efficiency-ui.js", "efficiency-chart.js", "efficiency-slots.js", "efficiency-slots.css", "efficiency-item.js", "efficiency.css", "volley-sheet.js", "volley-sheet.css", "synergy.js", "dps-mods.js", "charge-mods.js", "damage-data.js", "build-guide.css", "skill-rules.js", "gem-planner.js", "gear-plan.js", "gear-ui.js", "unique-book.js", "unique-skills.js", "unique-index.js", "unique-icons.js", "unique-book.css", "quick-assess.js", "quick-gear.js", "quick-gear.css", "gear-plan.css", "volley.js", "gem-ai.js", "gem-ai.css", "gems.js", "gems.css", "guide.js", "tree.js", "tree-ui.js", "tree.css", "optimizer.js", "ascendancy.js", "planner.js", "planner-ui.js", "app.css", "planner.css", "atlas.png", "mark.svg", "dropdown.svg"} {
 		mux.Handle("GET /"+file, static)
 	}
 	var lock sync.Mutex

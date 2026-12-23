@@ -3,7 +3,7 @@
 const spiritKey='정신력 점유'
 const clamp=(value,lo,hi,fallback)=>Number.isFinite(Number(value))?Math.max(lo,Math.min(hi,Math.floor(Number(value)))):fallback
 const amount=(value,fallback=0)=>clamp(value,0,100000,fallback)
-const gemLevelAt=[0,1,3,6,10,14,18,22,26,31,36,41,46,52,58,64,66,72,78,84,90]
+export const gemLevelAt=Object.freeze([0,1,3,6,10,14,18,22,26,31,36,41,46,52,58,64,66,72,78,84,90])
 const supportDrop=[0,1,16,33,45,55] // item levels, never character equip requirements
 const byScore=(a,b)=>Number(b.selected)-Number(a.selected)||Number(b.eligible)-Number(a.eligible)||b.score-a.score||a.tier-b.tier||a.id.localeCompare(b.id,'en')
 const family=id=>id==='Pure_Brutality'?'Brutality':id.replace(/_(?:I|II|III|IV|V|VI)$/,'')
@@ -94,6 +94,10 @@ function supportRank(s,c,spirit){
   caution='효과 설명에 불이익이나 제약이 있습니다. 연결 전에 확인하세요.'
   if(score<50)auto=false
  }
+ if(!spirit&&c.bleed&&s.facts?.some(line=>/^Supported Skills cannot inflict Bleeding/i.test(line))){
+  auto=false
+  caution='사용 제약 또는 별도 운용 조건이 있습니다. 아래 원문을 먼저 확인하세요.'
+ }
  if(s.unreviewed){reason='패치로 효과가 바뀌어 설명을 다시 확인해야 합니다.';caution='자동 조합에서 제외했습니다.';auto=false}
  return {score:score+s.tier,reason,caution,auto}
 }
@@ -110,10 +114,13 @@ function supportRows(source,ctx,all,lv,maxTier,spirit=false){
  }
  return rows.sort(byScore)
 }
-function chooseSupports(rows,ids,slots,maxSpirit,warnings,label,level){
+function chooseSupports(rows,ids,slots,maxSpirit,warnings,label,level,preferred){
  const manual=Array.isArray(ids),selected=setOf(ids)
  const picked=[]
- const order=manual?[...selected].map(id=>rows.find(r=>r.id===id)):rows
+ // Only take IDs from the preview. Resolve them against the current skill,
+ // then apply all automatic checks. A manual selection (even []) wins.
+ const preferredIds=!manual&&Array.isArray(preferred)?new Set(preferred.map(g=>g?.id)):null
+ const order=manual||preferredIds?[...(manual?selected:preferredIds)].map(id=>rows.find(r=>r.id===id)):rows
  for(const row of order){
   if(!row||!row.eligible){if(manual)warnings.push(`${label}에 연결할 수 있는 보조 젬인지 확인하세요.`);continue}
   if(!manual&&(!row.auto||row.cost>maxSpirit||row.score<20||row.minItemLevel>level))continue
@@ -129,7 +136,7 @@ function chooseSupports(rows,ids,slots,maxSpirit,warnings,label,level){
   maxSpirit-=row.cost
   picked.push(row)
  }
- return rows.sort(byScore)
+ return rows.sort((a,b)=>preferredIds&&a.selected&&b.selected?picked.indexOf(a)-picked.indexOf(b):byScore(a,b))
 }
 
 // Only high-confidence matches enter the automatic combination. Other
@@ -256,7 +263,8 @@ export function planGems(data,skill,options={}){
  const unknown=skill.id==='Tame_Beast'||skill.id==='Bind_Spectre'
  if(unknown)warnings.push('포획한 대상의 실제 점유량을 기존 점유량에 더하세요. 대상마다 달라 주력 점유량은 자동 합산하지 않습니다.')
  if(gemLevel<skill.tier||level<gemLevelAt[gemLevel])warnings.push('주력 젬의 새기기 등급과 캐릭터 요구 레벨을 확인하세요.')
- const supports=chooseSupports(supportRows(skill,c,all,gemLevel,maxTier),skill.unreviewed&&!Array.isArray(options.supportIds)?[]:options.supportIds,slots,spirit-reserved-extra-baseCost,warnings,skill.name,level)
+ const supports=chooseSupports(supportRows(skill,c,all,gemLevel,maxTier),skill.unreviewed&&!Array.isArray(options.supportIds)?[]:options.supportIds,
+  slots,spirit-reserved-extra-baseCost,warnings,skill.name,level,options.analysis?.finder?.supports)
  if(!supports.length)warnings.push('공개 추천 보조 목록이 비어 있습니다. 게임의 장착 가능 목록을 확인하세요.')
  if(skill.unreviewed)warnings.push('주력 스킬이 변경되어 자동 추천을 보류했습니다. 새 설명을 먼저 확인하세요.')
  if(!Array.isArray(options.supportIds)&&supports.some(s=>s.minItemLevel>level))warnings.push('자동 조합은 보조 젬의 아이템 레벨을 입수 시기 참고값으로만 사용합니다. 보유한 젬은 직접 선택하세요.')

@@ -4,6 +4,7 @@ import {quickEquipment} from './gear-ui.js'
 import {readGear} from './gear-plan.js'
 import {roles} from './guide.js'
 import {ascTitle} from './ascendancy.js'
+import {renderItemEfficiency,topItemImpact} from './efficiency-item.js'
 
 const $=selector=>document.querySelector(selector)
 const example=[
@@ -14,7 +15,7 @@ const bad={title:'장비를 확인할 수 없습니다',body:'식별한 장비 �
 const clip=(s,n)=>Array.from(String(s)).slice(0,n).join('')
 const focuses={balanced:'균형',damage:'피해 우선',survival:'생존 우선',boss:'보스전'}
 
-export function makeQuickGear({api,box,e,icon,toast,compareWeapons,state}){
+export function makeQuickGear({api,box,e,icon,toast,compareWeapons,getEfficiencyModel,openEfficiency,state}){
  const mac=window.webkit?.messageHandlers?.quickGear
  const windows=!mac&&$('meta[name=platform]')?.content==='windows'
  const shortcut=()=>key==='combo'?(mac?'⌥ ⇧ G':'Alt + Shift + G'):key
@@ -54,7 +55,8 @@ export function makeQuickGear({api,box,e,icon,toast,compareWeapons,state}){
   if(!last){el.replaceChildren();return}
   el.dataset.tone=last.tone
   el.innerHTML=`<div class="footrow"><small>${e(last.caption)}</small><button id="quickForget" class="subtle">결과 지우기</button></div>
-   <h3>${e(last.title)}</h3>${last.body.split('\n').map(line=>`<p>${e(line)}</p>`).join('')}`
+   <h3>${e(last.title)}</h3>${last.body.split('\n').map(line=>`<p>${e(line)}</p>`).join('')}<div id="quickEfficiency"></div>`
+  renderItemEfficiency($('#quickEfficiency'),last.efficiency,{e,openEfficiency})
   $('#quickForget').onclick=()=>{last=null;draw()}
  }
  function buildLabel({profile,data,skill}){
@@ -63,8 +65,8 @@ export function makeQuickGear({api,box,e,icon,toast,compareWeapons,state}){
  }
  function context(){
   const {profile,data,skill,clipboard}=state()
-  const source=quickEquipment()
-  return {profile,data,skill,compareWeapons,status:source.status,settings:source.settings,currentForSlot:group=>{
+  const source=quickEquipment(profile.lockedUnique&&data.items.find(i=>i.id===profile.lockedUnique))
+  return {profile,data,skill,compareWeapons,getEfficiencyModel,status:source.status,settings:source.settings,currentForSlot:group=>{
    if(pinned.has(group))return pinned.get(group).text
    const raw=source.currentForSlot(group)
    if(raw)return raw
@@ -76,7 +78,8 @@ export function makeQuickGear({api,box,e,icon,toast,compareWeapons,state}){
   const ctx=context()
   if(practice){
    ctx.compareWeapons=null
-   ctx.profile={...ctx.profile,level:90}
+   ctx.getEfficiencyModel=null
+   ctx.profile={...ctx.profile,level:90,lockedUnique:''}
    ctx.currentForSlot=()=>localizeExamples('boots',example)[0]
    ctx.status={화염:80,target화염:75,민첩:82}
    ctx.settings={}
@@ -88,9 +91,12 @@ export function makeQuickGear({api,box,e,icon,toast,compareWeapons,state}){
    body:result.lines.slice(0,4).map(line=>clip(line,110)).join('\n'),
    tone:result.tone
   }:bad
-  last={...record,caption:source+' · '+buildLabel(ctx)}
+  last={...record,caption:source+' · '+buildLabel(ctx),efficiency:result?.efficiency}
   draw()
-  return {...record,title:clip(localize(record.title),95),body:record.body.split('\n').map(line=>clip(localize(line),110)).join('\n')}
+  const lines=record.body.split('\n').map(line=>clip(localize(line),110))
+  const impact=topItemImpact(last.efficiency)
+  if(impact&&Array.from(lines[0]+' · '+impact).length<=110)lines[0]+=' · '+impact
+  return {...record,title:clip(localize(record.title),95),body:lines.join('\n')}
  }
  // No raw item history. Native callbacks only receive the formatted verdict.
  window.quickGearEvaluate=text=>evaluate(text)

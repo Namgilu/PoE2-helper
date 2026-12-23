@@ -1,10 +1,21 @@
 [← README](../README.en.md) · [한국어](GUIDE.ko.md) · **English**
 
-# Exile Guide 0.8.1 · Player guide
+# Exile Guide 0.11.0 · Player guide
 
 Pick a skill, find out what makes it stronger, then test one change at a time. You can do the entire walkthrough offline without an AI account. Use the globe menu at the top right to switch to **English**.
 
-[First build](#build) · [Passive tree](#tree) · [Gear](#gear) · [DPS](#dps) · [Test sheet](#worksheet) · [Progression](#planner) · [AI](#ai) · [Privacy](#privacy) · [Data](#data)
+[Build finder](#finder) · [First build](#build) · [Passive tree](#tree) · [Gear](#gear) · [Unique items](#uniques) · [Stat efficiency](#efficiency) · [DPS](#dps) · [Test sheet](#worksheet) · [Progression](#planner) · [AI](#ai) · [Privacy](#privacy) · [Data](#data)
+
+<a id="finder"></a>
+
+## Find a build
+
+On the **Build Guide** home screen, choose **Find builds by unique item**, **Find builds by skill gem** or **Find builds by tag**. Lock one unique to narrow results to skills that can work with that item.
+
+1. Open the **Warrior + Bleeding example** and add **Melee**. Each result matches every selected tag. Your class gives certain weapon groups priority while keeping other groups available.
+2. Check whether the gem inflicts Bleeding itself. Conditional picks may need Physical hit damage and a separate source of chance to inflict Bleeding. If there are no matches, remove a tag or unlock the item.
+3. Pick a skill and class. You can also select an Ascendancy. Preview support gems, passive candidates, modifiers by slot and unique items.
+4. **Apply build** sets the selected class and main gem and returns supports to automatic selection. **Mapping** and **Boss fights** share the locked item and tags. Enter actual item rolls separately in [DPS check](#dps). Your in-game gear and passives stay unchanged.
 
 <a id="build"></a>
 
@@ -25,6 +36,7 @@ Pick a skill, find out what makes it stronger, then test one change at a time. Y
 | **Spirit gems** | Enter Spirit reserved by other skills only. Link supports to see any extra reservation or shortfall. Try Combat Frenzy and Wind Dancer. In this snapshot, Combat Frenzy needs a Freeze, Electrocute or Pin and has a cooldown. Check that your build can supply charges against a boss. |
 | **Passive allocation** | Enter the extra points and Ascendancy points you actually earned. Choose **Apply to tree**. |
 | **Gear advice & review** | Pick a slot and armour type. Compare the available modifiers with the stats your character needs. |
+| **Stat efficiency** | [Compare the DPS gains from two modifiers](#efficiency) and check the top choices for a slot. |
 | **DPS check** | Use one set of assumptions for both options, then change one input and compare the result. |
 
 **Finding gems.** The picker and **Database → Skill gems** organise gems by their [engraving categories](https://poe2db.tw/us/Skill_Gems). Your main category comes first. A shared gem appears once in the full list and in each relevant category. Check the gem text for actual weapon restrictions. The guide supplies its own category icons.
@@ -88,6 +100,36 @@ The shortcut only checks a fresh copy. It skips anything copied before activatio
 
 > [!TIP]
 > The selected shortcut works across apps. Disable it before changing keys or when finished. Closing or reloading the window disables it.
+
+<a id="uniques"></a>
+
+### Unique item encyclopedia
+
+1. Open **Database → Unique items** and choose **Bow** under weapons. Search by name, base type or modifier in Korean or English.
+2. Search for `Quill Rain` and select **Compare**. Change the search to `Widowhail`, select **Compare** again and choose **Compare items**. With Lightning Arrow, weigh Quill Rain’s faster attacks against its 40% less Attack Damage. Widowhail boosts bonuses from your equipped quiver, so check its modifiers too.
+3. Star items to save them in **Favourites** on this device. **Reset** clears the search, filters and sort order. The comparison stays in this window until you select **Clear**.
+
+**Build picks** shows up to three candidates per slot from **Gear advice & review**. **Level met** checks only your character level. Select an item to check attribute requirements and verify any missing modifiers or actual rolls in game.
+
+Use **Main skill** to show items with modifiers that may affect your current skill. This includes drawbacks, so the list can differ from **Build picks**.
+
+Select an item and expand a line under **Related skill gems by modifier**. For example, expand **40% less Attack Damage** on Quill Rain to find Lightning Arrow and Spiral Volley. Select a gem to read its description, then choose **Back to unique items** to return to the same place. Browsing gems keeps your current build intact.
+
+Local rules identify active gems with **Direct** or **Conditional** links. Actual DPS changes depend on your build. **General** includes character stats and skills granted by the item itself. **Check source** marks a modifier the app cannot classify. A gem may still be affected even if it is missing from the list.
+
+<a id="efficiency"></a>
+
+### How much is one modifier worth?
+
+In **Build Guide → Stat efficiency**, try two options with the same main skill and combat conditions. The guide applies A and B separately to the same DPS baseline.
+
+For example, a practice weapon with 10–20 physical damage averages 15. With no existing local physical damage increase, **10% increased physical damage** adds 1.5 on average, while **1–3 added physical damage** adds 2. These are weapon damage gains before skill multipliers and enemy defences.
+
+1. Select **Enter item A** and paste your weapon text in **DPS check → Gear swap → Current gear A**. Return to **Stat efficiency** and check **Local increases already included in weapon stats**. Leave unknown values blank. Enter 0 only when you know there is no increase. Adding a modifier already included in the displayed damage would count it twice.
+2. Open **Stat weights and equivalents** to check the effect of one extra unit and see how much of another stat would match modifier A. Move the slider in **Scaling and breakpoints** to see when the preferred option changes.
+3. Under **Top modifiers by gear slot**, set the slot, maximum item level and roll. Choose **Use as B** to compare a suggested value. Check the life and resistance targets you entered in **Gear advice & review** separately.
+
+Quick check, Compare Gear and unique item details also show estimates for supported modifiers. Check which bonuses you would lose when swapping items. Effects skipped because of unknown values or conditions may still matter in game. The calculations run locally without AI.
 
 <a id="dps"></a>
 

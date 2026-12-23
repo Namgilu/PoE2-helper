@@ -4,20 +4,22 @@ import {auditSynergy} from './synergy.js'
 import {ascTitle,branches,ascGraph} from './ascendancy.js'
 import {nodeName,nodeStats} from './tree.js'
 import {analyzeSkill} from './skill-rules.js'
+import {finderAnalysis,weaponsFor} from './finder-plan.js'
 import {planGems} from './gem-planner.js'
 import {mountGear} from './gear-ui.js'
 import {factsPanel} from './gem-ai.js'
 
 const focuses={balanced:'균형',damage:'피해 우선',boss:'보스전',survival:'생존 우선'}
-const tabs={summary:['bolt','발동과 연계'],support:['gem','보조 젬'],spirit:['spark','정신력 젬'],passive:['tree','패시브 배분'],gear:['shield','장비 추천·진단'],dps:['bolt','DPS 검증']}
+const tabs={summary:['bolt','발동과 연계'],support:['gem','보조 젬'],spirit:['spark','정신력 젬'],passive:['tree','패시브 배분'],gear:['shield','장비 추천·진단'],efficiency:['chart','옵션 효율 분석'],dps:['bolt','DPS 검증']}
 const limits={spirit:9999,reserved:9999,extraReservation:9999,level:100,gemLevel:20,extra:60,ascPoints:8,slots:5,minionCount:99,curseCount:10}
 const clamp=(key,n)=>Math.max(['level','gemLevel','minionCount','curseCount'].includes(key)?1:0,Math.min(limits[key],Math.trunc(+n||0)))
 const unique=xs=>[...new Set(xs)]
 export function buildSettings(data,profile,skill,settings={}){
  const b=settings||{}
+ const weapons=weaponsFor(data,profile,skill)
  const validBranch=data.ascendancies[b.branch]?.role===profile.role
  const output={branch:validBranch?b.branch:'',focus:Object.hasOwn(focuses,b.focus)?b.focus:'balanced',
-  weapon:skill.groups.includes(b.weapon)?b.weapon:skill.groups[0],spiritSupports:{}}
+  weapon:weapons.includes(b.weapon)?b.weapon:weapons[0]||skill.groups[0],spiritSupports:{}}
  for(const key of Object.keys(limits))if(key!=='level')output[key]=clamp(key,b[key]??(key==='slots'?3:0))
  if(!validBranch)output.ascPoints=0
  if(!b.gemLevel)output.gemLevel=clamp('gemLevel',skill.tier)
@@ -36,15 +38,23 @@ export function clearGemChoices(b){
  b.spiritIds=undefined
  b.spiritSupports={}
 }
-export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,state,save,render,toast,focusNode,allocate,resetTree,getRoute,switchTree}){
+export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,state,save,render,toast,focusNode,allocate,resetTree,getRoute,switchTree,unlockUnique}){
  const dps=makeDpsPanel()
- let tab='summary',cache,filter='',expanded=false
+ let tab='summary',cache,filter='',expanded=false,pendingOption
+ function openEfficiency(option){
+  tab='efficiency';filter='';expanded=false;pendingOption=option
+  if($('#buildLab')){mount();$('.lab-tabs').scrollIntoView({block:'start'})}
+ }
  const reset=()=>{tab='summary';filter='';expanded=false;cache=null}
  function analysisFor(branch,weapon){
   const {data,skill,profile}=state()
-  const focus=profile.build.focus
-  const key=[profile.role,skill.id,branch,weapon,focus].join('|')
-  if(cache?.key!==key||cache.data!==data)cache={key,data,value:analyzeSkill(data,skill,profile.role,branch,{weapon,focus})}
+  const {focus,gemLevel,slots,spirit,reserved,extraReservation,minionCount}=profile.build
+  const key=JSON.stringify([profile.role,skill.id,branch,weapon,focus,profile.level,profile.lockedUnique,
+   profile.finderTags,gemLevel,slots,spirit,reserved,extraReservation,minionCount])
+  if(cache?.key!==key||cache.data!==data){
+   const analysis=analyzeSkill(data,skill,profile.role,branch,{weapon,focus})
+   cache={key,data,value:finderAnalysis(data,profile,skill,branch,weapon,analysis)}
+  }
   return cache.value
  }
  function goals(branch,weapon){
@@ -82,7 +92,8 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
   const a=analysisFor(branch,b.weapon)
   const plan=planGems(data,skill,{...b,level:profile.level,analysis:a})
   const scenario=b.focus==='boss'?'boss':'map'
-  const audit=(tab==='summary'||tab==='dps')?auditSynergy({data,skill,analysis:a,plan,scenario,gemLevel:b.gemLevel,weapon:b.weapon}):null
+  const damage=tab==='dps'||tab==='efficiency'
+  const audit=(tab==='summary'||damage)?auditSynergy({data,skill,analysis:a,plan,scenario,gemLevel:b.gemLevel,weapon:b.weapon}):null
   function switchScenario(next,focus){
    if(next===scenario)return
    const other=profile.otherBuild||structuredClone(b)
@@ -99,7 +110,7 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
     <label>직업${roleSelect()}</label>
     ${select('branch','전직',{'':'전직 미선택',...available})}
     ${number('level','캐릭터 레벨')}
-    ${select('weapon','젬 계열',Object.fromEntries(skill.groups.map(x=>[x,x])))}
+    ${select('weapon','젬 계열',Object.fromEntries(weaponsFor(data,profile,skill).map(x=>[x,x])))}
     ${select('focus','빌드 목표',focuses)}
     ${number('spirit','총 정신력')}
     </div>`
@@ -131,6 +142,7 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
    return `<div class="columns"><div class="stack">
     <section class="panel conditions">${heading('bolt','발동과 강화 조건',`<button class="subtle" data-do="glossary">${icon('book',16)} 용어 설명</button>`)}
      <p class="lab-summary">${e(a.overview||skill.desc)}</p>
+     ${a.finder?.conditions.length?`<div class="fd-conditions"><h3>선택한 태그의 조건</h3>${html(a.finder.conditions,s=>`<p>${e(s)}</p>`)}</div>`:''}
      ${html(a.conditions,({title,text,evidence},i)=>`<div class="step"><div class="num">${i+1}</div><div><h3>${e(title)}</h3><p>${e(text)}</p>${source(evidence)}</div></div>`)}
      ${warn(a.warnings)}
 
@@ -201,12 +213,23 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
     </div>`)||note(list.length?'일치하는 젬이 없습니다.':'현재 자료에 연결 후보가 없습니다.')}</div>
     ${!filter&&list.length>6?`<button class="full" data-list-toggle>${expanded?'추천만 보기':'후보 전체 보기 · '+list.length+'개'} ${icon('down',15)}</button>`:''}`
   }
-  const body=tab==='dps'?'<div id="dpsPanel"></div>':tab==='summary'?summary():tab==='gear'?'<div id="labGear"></div>':tab==='passive'?passive():gemRows(tab==='spirit')
+  function gear(){
+   const finder=a.finder
+   const suggested=finder&&(finder.affixes.length||finder.uniques.length)?`<details class="fd-gear">
+    <summary>빌드 찾기에서 추천한 장비</summary>
+    ${html(finder.affixes,r=>`<p><b>${e(r.group)}</b> <span>${e(r.text)}</span></p>`)}
+    <div class="lab-pills">${html(finder.uniques,({item})=>`<button data-detail="${e(item.id)}">${e(item.name)}</button>`)}</div></details>`:''
+   return suggested+'<div id="labGear"></div>'
+  }
+  const body=damage?'<div id="dpsPanel"></div>':tab==='summary'?summary():tab==='gear'?gear():tab==='passive'?passive():gemRows(tab==='spirit')
   if(editing)updateBody(host.querySelector('.lab-body'),body,editing)
   else host.innerHTML=controls+bar+`<div class="lab-body">${body}</div>`
-  if(tab==='dps')dps($('#dpsPanel'),{refresh:()=>mount(),setLevel:v=>{b.gemLevel=v;save();mount()},data,skill,b,plan,scenario,audit,profile,graph,analysis:a,route:getRoute(),switchScenario,e,icon,heading,toast,
+  if(damage)dps($('#dpsPanel'),{refresh:()=>mount(),setLevel:v=>{b.gemLevel=v;save();mount()},data,skill,b,plan,scenario,audit,profile,graph,analysis:a,route:getRoute(),switchScenario,e,icon,heading,toast,
+   efficiency:tab==='efficiency',pendingOption,showDps:()=>{tab='dps';mount();$('.lab-tabs').scrollIntoView()},
    openPassives:()=>{tab='passive';mount();$('.lab-tabs').scrollIntoView()}})
-  if(tab==='gear')mountGear($('#labGear'),{data,skill,role:profile.role,level:profile.level,branch,weapon:b.weapon,focus:b.focus,spirit:b.spirit,analysis:a,e,html,icon,options,toast,clipboard})
+  pendingOption=undefined
+  if(tab==='gear')mountGear($('#labGear'),{data,skill,role:profile.role,level:profile.level,branch,weapon:b.weapon,focus:b.focus,spirit:b.spirit,
+   lockedUnique:profile.lockedUnique,unlockUnique,analysis:a,e,html,icon,options,toast,clipboard,getEfficiencyModel,openEfficiency})
   function redraw(keep,editing){
    const links=[...host.querySelectorAll('[data-links][open]')].map(x=>x.dataset.links)
    mount(editing)
@@ -274,13 +297,15 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
    allocate({branch,extra:b.extra,ascPoints:b.ascPoints,weapon:b.weapon})
   })
  }
- function compareWeapons(itemA,itemB){
+ function damagePreview(preview){
   const {profile,data,skill,graph}=state(),b=profile.build
   const analysis=analysisFor(b.branch,b.weapon)
   const plan=planGems(data,skill,{...b,level:profile.level,analysis})
   const scenario=b.focus==='boss'?'boss':'map'
   const audit=auditSynergy({data,skill,analysis,plan,scenario,gemLevel:b.gemLevel,weapon:b.weapon})
-  return dps(null,{profile,data,skill,graph,b,analysis,plan,scenario,audit,route:getRoute()},{itemA,itemB,example:false})
+  return dps(null,{profile,data,skill,graph,b,analysis,plan,scenario,audit,route:getRoute()},preview)
  }
- return {mount,goals,remember,reset,compareWeapons,showDamage:()=>{tab='dps';filter='';expanded=false}}
+ const compareWeapons=(itemA,itemB)=>damagePreview({itemA,itemB,example:false})
+ const getEfficiencyModel=itemA=>damagePreview({snapshot:true,...(typeof itemA==='string'?{itemA,replaceWeapon:true,example:false}:{})})
+ return {mount,goals,remember,reset,compareWeapons,getEfficiencyModel,openEfficiency,showDamage:()=>{tab='dps';filter='';expanded=false}}
 }

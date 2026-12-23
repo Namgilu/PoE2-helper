@@ -284,7 +284,7 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             }
         }
         if testing {
-            DispatchQueue.main.asyncAfter(deadline: .now()+22) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now()+40) { [weak self] in
                 self?.fail("화면 검사 시간 초과")
             }
         }
@@ -497,6 +497,26 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         checkSelect('#role', 10);
         click('nav [data-page=home]');
         if(!get('h1')?.textContent.includes('번개 화살')) throw Error(document.body.innerText.slice(0,100));
+        click('.fd-menu [data-find-build=tags]');
+        click('[data-faction=example]');
+        click('[data-ftag=melee]');
+        checkSelect('#finderRole', 5);
+        if(get('#finderRole').value!=='Warrior' || get('#finderApply').disabled ||
+            !get('#fdPreview .fd-recs details') || document.querySelectorAll('.fd-tags [aria-pressed=true]').length!==2)
+            throw Error('Combined build finder');
+        click('#dialog [data-do=close]');
+        await new Promise(resolve=>setTimeout(resolve,60));
+        click('.lab-tabs [data-guide=efficiency]');
+        checkSelect('#efA', 5);
+        if(!get('#efVerdict').textContent.includes('B 우세') ||
+           !get('[data-equal=localFlat]') || !get('[data-es-pick]') ||
+           !get('.ef-axis b').textContent.includes('20')) throw Error('Efficiency example');
+        get('#efAvalue').value = '20';
+        get('#efAvalue').dispatchEvent(new Event('input'));
+        if(!get('#efVerdict').textContent.includes('A 우세')) throw Error('Efficiency recomputation');
+        click('#efGear');
+        if(get('[data-dps=itemA]').value) throw Error('Practice weapon leaked into item A');
+        click('.lab-tabs [data-guide=summary]');
         click('[data-do=volley]');
         if(document.querySelectorAll('#volleyAnalysis .gem-pick').length !== 5) throw Error('offline volley lesson');
         click('#volleyApply');
@@ -635,8 +655,21 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         if (get('.brand strong').textContent !== 'Exile Guide') throw Error('English menu');
         await changeLanguage('ko');
         if (get('.brand strong').textContent !== '유배자 길잡이') throw Error('Korean menu');
+        click('nav [data-page=library]');
+        click('[data-lib=unique]');
+        checkSelect('#filter', 5);
+        get('#query').value = 'Quill Rain';
+        get('#query').dispatchEvent(new Event('input'));
+        click('#library [data-detail=Quill_Rain]');
+        click('.uq-effect summary');
+        click('.uq-effect[open] [data-unique-gem=Spiral_Volley]');
+        if (!get('#dialogTitle').textContent.includes('나선 사격 공세')) throw Error('Unique gem link');
+        click('.uq-back');
+        if (!get('.uq-effect[open]') || !get('.uq-item').innerText.includes('40% 감폭')) throw Error('Unique item details');
+        get('dialog').close();
         await changeLanguage('en');
-        return 'macOS WebKit UI and language switching OK';
+        if (!get('#library [data-detail=Quill_Rain]').innerText.includes('Quill Rain')) throw Error('English unique search');
+        return 'macOS WebKit UI, build finder, stat efficiency, unique items, skill links and language switching OK';
         """
         webView.callAsyncJavaScript(script, arguments: ["gearSamples": [bow,boots]], in: nil, in: .page) { [weak self] result in
             switch result {

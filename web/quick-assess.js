@@ -1,5 +1,7 @@
 import {compareGear,gearPlan,gearSlots,readGear,statNames,diagnoseGear} from './gear-plan.js'
+import {conflictsWithLock} from './finder-lock.js'
 import {itemStats} from './dps-mods.js'
+import {itemEfficiency} from './efficiency-item.js'
 import {signed} from './planner.js'
 
 // Do not echo arbitrary pasted text. Only a recognized equipment header,
@@ -81,7 +83,8 @@ function chooseSlot(ctx,settings,group){
  const [main]=gearSlots(ctx,local)
  if(main.choices?.includes(group))local.main=group
  if(shields.includes(group))local.off=group
- return gearPlan(ctx,local,ctx.status).find(s=>s.group===group)
+ const slots=gearPlan(ctx,local,ctx.status).filter(s=>s.group===group)
+ return slots.find(s=>!s.lockedItem)||slots[0]
 }
 function physicalLine(v,old){
  if(!(v>0))return ''
@@ -120,7 +123,7 @@ function fitLabels(ctx,b,mods,checks){
 const showChange=x=>x.name+' '+signed(x.delta)+x.unit
 const short=(lines,n=3)=>lines.slice(0,n).join(' · ')+(lines.length>n?' 외 '+(lines.length-n)+'개':'')
 
-export function assessItem(text,{data,profile,skill,currentForSlot,compareWeapons,status={},settings={}}={}){
+export function assessItem(text,{data,profile,skill,currentForSlot,compareWeapons,getEfficiencyModel,status={},settings={}}={}){
  if(!Array.isArray(data?.items)||!skill?.groups?.length||!skill.tags)return null
  const b=parseCopy(text,data.items)
  if(!b)return null
@@ -128,13 +131,16 @@ export function assessItem(text,{data,profile,skill,currentForSlot,compareWeapon
  const build=profile?.build||{}
  const weapon=skill.groups.includes(build.weapon)?build.weapon:skill.groups[0]
  const focus=Object.hasOwn(focuses,build.focus)?build.focus:'balanced'
- const ctx={data,skill,role:profile?.role,level:+profile?.level||1,weapon,focus,status}
+ const ctx={data,skill,role:profile?.role,level:+profile?.level||1,weapon,focus,status,lockedUnique:profile?.lockedUnique}
  const summary=skill.name+' · '+group+' · '+focuses[focus]
  const result=(verdict,tone,...lines)=>({title,group,verdict,tone,lines:[summary,...lines.filter(Boolean)].slice(0,4)})
  if(gear.unknown)return result('미확인 장비입니다','warn','먼저 아이템을 확인하세요.','옵션과 교체 비교를 보류했습니다.')
  if(b.malformed)return result('무기 표기 확인 필요','warn','물리 피해와 초당 공격 횟수를 읽지 못했습니다.','장비 하나의 설명을 다시 복사하세요.')
  if(skill.unreviewed)return result('패치 후 스킬 확인 필요','warn','현재 스킬이 재검토 대상입니다.','장비 효과와 조건을 직접 대조하세요.')
  const slot=chooseSlot(ctx,settings,group)
+ const fixed=ctx.lockedUnique&&gearSlots(ctx,settings).find(s=>s.lockedItem)?.lockedItem
+ if(slot?.lockedItem||conflictsWithLock(fixed,b.unique||{group,stats:[]}))
+  return result('고정한 고유 아이템이 있어요','warn','현재 빌드에서 고정을 해제한 뒤 비교하세요.')
  if(!slot)return result('현재 장비 조합과 맞지 않아요','warn','선택한 계열은 '+weapon+'이며 주 무기는 '+gearSlots(ctx,settings)[0].group+'입니다.','젬의 무기 제한과 보조 장비 조합을 확인하세요.')
  const requirements=attr.filter(k=>gear.req[k]).map(k=>k+' '+gear.req[k])
  if(gear.req.레벨>ctx.level)return result('레벨을 올린 뒤 비교하세요','warn','요구 레벨 '+gear.req.레벨+' · 현재 '+ctx.level+'레벨',
@@ -199,5 +205,7 @@ export function assessItem(text,{data,profile,skill,currentForSlot,compareWeapon
  const details=[dispute,lost,...damage,risk,req,gain,prior,compareNote].filter(Boolean)
  if(!measured&&!lost)details.push('인식된 주력 옵션이 적어 판단을 보류합니다.')
  if(details.length<2)details.push('인식한 고정 옵션만 비교합니다. 조건부 효과를 대조하세요.')
- return result(verdict,tone,...details)
+ const report=result(verdict,tone,...details)
+ if(getEfficiencyModel)report.efficiency=itemEfficiency(b.text,{skill,getEfficiencyModel})
+ return report
 }
