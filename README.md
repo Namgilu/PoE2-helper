@@ -10,10 +10,25 @@
 </p>
 
 <p align="center">
-  <a href="#start">실행하기</a>　·　<a href="#example">나선 사격 공세 예시</a>　·　<a href="#gear">장비 감정</a>　·　<a href="docs/GUIDE.ko.md">상세 사용법</a>　·　<a href="docs/DEVELOPMENT.ko.md">빌드와 테스트</a>
+  <a href="#video">사용 예시 영상</a>　·　<a href="#start">실행하기</a>　·　<a href="#example">나선 사격 공세 예시</a>　·　<a href="#gear">장비 감정</a>　·　<a href="docs/GUIDE.ko.md">상세 사용법</a>　·　<a href="docs/DEVELOPMENT.ko.md">빌드와 테스트</a>
 </p>
 
 ![레벨 90 데드아이가 활로 나선 사격 공세를 사용하는 빌드 가이드. 오른쪽 위에서 언어를 선택할 수 있습니다.](preview.png)
+
+<a id="video"></a>
+
+## 영상으로 따라 하는 첫 빌드
+
+[**한국어 영상 다운로드**](docs/videos/first-build.ko.mp4?raw=true) · 1분 28초 · 720p MP4 · 8.85 MB · 한국어 자막과 배경음
+
+<details>
+<summary><strong>▶ 무음 미리보기 펼치기</strong> · 나선 사격 공세 선택부터 데드아이 패시브 배분과 장화 비교까지</summary>
+
+![활 목록에서 나선 사격 공세를 고르고 격분 충전 효과와 90레벨 데드아이 전직 경로를 확인한 뒤 장화를 비교하는 한국어 시연](docs/images/first-build.ko.webp)
+
+`00:04` 스킬 선택　·　`00:18` 격분 충전　·　`00:33` 패시브 배분　·　`01:03` 장비 감정
+
+</details>
 
 > [!WARNING]
 > **사용 전 확인하세요.** 유배자 길잡이는 Grinding Gear Games(GGG)의 공식 승인을 받지 않은 비공식 팬 도구입니다. 계정 제재가 없다고 보장할 수 없습니다. [GGG의 제3자 도구 정책](https://www.pathofexile.com/developer/docs)을 확인하세요.

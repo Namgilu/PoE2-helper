@@ -10,10 +10,25 @@
 </p>
 
 <p align="center">
-  <a href="#start">Get started</a>　·　<a href="#example">Spiral Volley</a>　·　<a href="#gear">Check gear</a>　·　<a href="docs/GUIDE.en.md">Player guide</a>　·　<a href="docs/DEVELOPMENT.en.md">Build and test</a>
+  <a href="#video">Watch the demo</a>　·　<a href="#start">Get started</a>　·　<a href="#example">Spiral Volley</a>　·　<a href="#gear">Check gear</a>　·　<a href="docs/GUIDE.en.md">Player guide</a>　·　<a href="docs/DEVELOPMENT.en.md">Build and test</a>
 </p>
 
 ![Build Guide with Spiral Volley selected for a level 90 Deadeye, showing the language menu in the upper right](docs/images/preview.en.png)
+
+<a id="video"></a>
+
+## Follow along with your first build
+
+[**Download the English video**](docs/videos/first-build.en.mp4?raw=true) · 1 min 28 sec · 720p MP4 · 8.87 MB · English captions and background music
+
+<details>
+<summary><strong>▶ Watch the silent preview</strong> · Pick Spiral Volley, plan Deadeye passives and compare boots</summary>
+
+![English walkthrough of choosing Spiral Volley from the bow skills, checking Frenzy Charge effects, planning a level 90 Deadeye tree and comparing boots](docs/images/first-build.en.webp)
+
+`00:04` Pick a skill　·　`00:18` Frenzy Charges　·　`00:33` Passive allocation　·　`01:03` Gear check
+
+</details>
 
 > [!WARNING]
 > Exile Guide is an unofficial fan tool. Account penalties remain possible. Review [GGG’s third-party tool policy](https://www.pathofexile.com/developer/docs) before use.
