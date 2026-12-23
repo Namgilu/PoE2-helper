@@ -10,14 +10,29 @@
 </p>
 
 <p align="center">
-  <a href="#video">Watch the demo</a>　·　<a href="#start">Get started</a>　·　<a href="#example">Spiral Volley</a>　·　<a href="#gear">Check gear</a>　·　<a href="docs/GUIDE.en.md">Player guide</a>　·　<a href="docs/DEVELOPMENT.en.md">Build and test</a>
+  <a href="#video">Video guides</a>　·　<a href="#start">Get started</a>　·　<a href="#example">Spiral Volley</a>　·　<a href="#gear">Check gear</a>　·　<a href="docs/GUIDE.en.md">Player guide</a>　·　<a href="docs/DEVELOPMENT.en.md">Build and test</a>
 </p>
 
 ![Build Guide with Spiral Volley selected for a level 90 Deadeye, showing the language menu in the upper right](docs/images/preview.en.png)
 
 <a id="video"></a>
 
-## Follow along with your first build
+## Video guides
+
+### Find your build
+
+[**Download the English build finder video**](docs/videos/build-finder.en.mp4?raw=true) · 2 min 26 sec · 720p MP4 · 9.84 MB · English captions and background music
+
+<details>
+<summary><strong>▶ Watch the 59-second silent preview</strong> · Find a Bleeding Warrior build, pin a unique bow and compare Physical damage modifiers</summary>
+
+![English walkthrough of combining the Bleeding and Melee tags for a Warrior, pairing Quill Rain with Spiral Volley, and comparing 10% increased Physical damage with 1–3 added Physical damage](docs/images/build-finder.en.webp)
+
+Full video　·　`00:12` Combine tags　·　`00:45` Find a skill gem　·　`01:01` Pin a unique　·　`01:50` Compare modifiers
+
+</details>
+
+### Follow along with your first build
 
 [**Download the English video**](docs/videos/first-build.en.mp4?raw=true) · 1 min 28 sec · 720p MP4 · 8.87 MB · English captions and background music
 
