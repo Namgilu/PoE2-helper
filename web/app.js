@@ -7,6 +7,7 @@ import {volleyExample} from './volley.js'
 import {mountGems} from './gems.js'
 import {makeUniqueBook} from './unique-book.js'
 import {makeFinder} from './finder.js'
+import {auditFinderTags} from './tag-audit.js'
 import {weaponsFor,reconcileFinder,validChoice} from './finder-plan.js'
 import {mountItemEfficiency} from './efficiency-item.js'
 import {makePlanner} from './planner-ui.js'
@@ -52,7 +53,7 @@ const modal=$('#dialog')
 let page='home',data,profile,skill,graph,target,releaseMap,timer,aiAbort,saveQueue=Promise.resolve()
 let concern='damage'
 let clipboard=['',''],lib='skill',q='',filter='',modelChoice='openai',sessionKeys={},models={openai:'gpt-6.3-astra',gemini:'gemini-helium',claude:'',ollama:'gemma4'}
-let skills,supports,spirits,items,buildGuide,planner,treeUI,gemAI,catalogID,status={},checking=false
+let skills,supports,spirits,items,buildGuide,planner,treeUI,gemAI,catalogID,tagAudit,status={},checking=false
 let demo=null,quickGear
 const finder=makeFinder({e,html,icon,options,modal,box,dbLink,match,state:()=>({data,profile,skill}),apply:applyFinder})
 const uniqueBook=makeUniqueBook({e,html,box,icon,modal,options,dbLink,toast,save,detail,state:()=>({data,profile,skill}),getEfficiencyModel:()=>buildGuide.getEfficiencyModel()})
@@ -73,6 +74,7 @@ function save(){
 }
 async function install(catalog,settings){
  data=await catalog.json()
+ tagAudit=auditFinderTags(data)
  setCatalog(data)
  if(profile)await useLanguage(profile.language)
  demo=null
@@ -144,6 +146,7 @@ function canSwitch(id){
 }
 function unlockUnique(){
  profile.lockedUnique=''
+ reconcileFinder(data,profile,skill)
  treeUI.reset();save();render()
 }
 function applyFinder(choice){
@@ -458,6 +461,9 @@ document.addEventListener('click',ev=>{
  if(d.efficiency!==undefined)openEfficiency()
  if(d.uniqueSave)uniqueBook.favorite(d.uniqueSave)
  if(d.uniqueGroup){uniqueBook.browse(d.uniqueGroup);lib='unique';go('library')}
+ if(d.auditTag&&tagAudit.gaps.has(d.auditTag)){
+  lib='skill';libraryView={...initialGemView(),text:d.auditTag};go('library')
+ }
  if(d.node){
   if(demo){demo.target=d.node;render()}
   else {target=d.node;if(page==='tree')render();else {treeUI.base();go('tree')}}
@@ -482,8 +488,20 @@ function updateBadge(){
  const badge=$('.updateBadge')
  if(!badge)return
  const busy=status.phase==='busy',failed=status.phase==='error'
- badge.classList.toggle('loss',failed)
- badge.innerHTML=icon(busy?'down':failed?'info':'spark',17)+(busy?'패치 확인 중':failed?'갱신 확인 필요':status.applied?'패치 변경점':'패치 확인')
+ const gaps=tagAudit.missing.length>0
+ badge.classList.toggle('loss',failed||gaps)
+ badge.innerHTML=icon(busy?'down':failed||gaps?'info':'spark',17)+(busy?'패치 확인 중':failed?'갱신 확인 필요':gaps?'태그 확인 필요':status.applied?'패치 변경점':'패치 확인')
+}
+function tagAuditPanel(){
+ const {total,covered,missing,gaps}=tagAudit
+ const names=label=>gaps.get(label).map(g=>`<span data-entry="${e(g.id)}">${e(g.name)}</span>`).join(', ')
+ return `<article id="tagAudit">
+ <div class="footrow"><h3>스킬 젬 태그 검사</h3><small><span>검색 가능한 분류</span> <b>${covered} / ${total}</b></small></div>
+ ${missing.length?`<p class="loss"><strong>미등록 태그</strong> · ${missing.length}</p>
+ <p>아래 태그는 빌드 찾기에 아직 등록되지 않았습니다. 태그를 누르면 게임 도감에서 검색합니다.</p>
+ <ul>${html(missing,label=>`<li><button data-audit-tag="${e(label)}" data-original>${e(label)} ${icon('search',14)}</button> · ${names(label)}</li>`)}</ul>`
+ :'<p>모든 스킬 젬 분류가 검색 목록에 있습니다.</p>'}
+ </article>`
 }
 const dateLabel=t=>t?localDate(t,{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'아직 없음'
 function impact(){
@@ -513,6 +531,7 @@ function drawStatus(){
  <button id="checkNow" class="muted" ${busy||!status.phase?'disabled':''}>${busy?'확인 중…':'지금 전체 확인'}</button></div>
  ${!busy&&status.manualAfter>Date.now()/1000?`<small>수동 확인 가능 시각 · ${dateLabel(status.manualAfter)}</small>`:''}
  <p class="loss" id="updateError" role="alert"></p>
+ ${tagAuditPanel()}
  <article>${impact()}</article>
  <article><h3>어떤 자료를 확인하나요?</h3>
  <p>앱을 켜 두면 6시간마다 공식 트리와 RePoE 공개 버전을 확인합니다. 버전이 바뀌거나 전체 대조 후 72시간이 지나면 한국어 젬과 장비 목록도 다시 가져옵니다. 검증에 실패하면 기존 자료를 유지합니다.</p>
@@ -543,7 +562,7 @@ async function syncStatus(){
     await install(await fetch('/data/catalog.json'),profile)
     planner.resetSkill()
     render()
-    toast('새 공개 자료와 추천을 반영했습니다.')
+    toast(tagAudit.missing.length?'새 자료에 검색 목록에 없는 태그가 있습니다. 패치 화면에서 확인하세요.':'새 공개 자료와 추천을 반영했습니다.')
    }
   }catch{status={...status,phase:'error',message:'앱과의 연결을 확인하세요.'}}
   updateBadge()

@@ -74,7 +74,10 @@ go vet ./...
 node --test scripts/*.test.mjs
 node scripts/check-builds.mjs
 node scripts/check-damage.mjs
+node scripts/check-tags.mjs
 ```
+
+`check-tags.mjs`는 미검토 젬을 포함해 스킬 젬의 원본 분류와 검색 가능한 태그를 대조합니다. 별도 카탈로그 JSON 경로도 인수로 받을 수 있습니다. 누락이 있으면 태그와 젬을 출력하고 종료 코드 1을 반환합니다. 보조 젬과 정신력 젬의 전용 분류는 검사에서 제외됩니다.
 
 `check-builds.mjs`는 스킬 젬 231개에 직업·전직·목표를 바꿔 적용하고 일반 113점 및 전직 8점의 경로를 검사합니다. `check-damage.mjs`는 합성 무기와 적을 사용해 수치, 보조 젬 및 조건별 계산을 확인합니다. 실제 캐릭터의 DPS 오차는 [실측 기록표](GUIDE.ko.md#worksheet)에서 별도로 비교하세요.
 
@@ -89,6 +92,8 @@ node scripts/english-smoke.cjs http://127.0.0.1:12345/
 | `scripts/` 파일 | 확인 범위 |
 | --- | --- |
 | `smoke.cjs` | 홈 화면, 도감, 패시브와 플래너 |
+| `finder-smoke.cjs` | 태그 분류, 한영 검색, 효과 조건과 고유 아이템 고정 |
+| `tag-audit-smoke.cjs` | 가상 패치의 미등록 태그, 경고, 도감 연결 및 복구 |
 | `english-smoke.cjs` | 한영 전환 및 재시작, 입력 보존, 좁은 화면, 일부만 번역한 언어 팩의 대체 언어 |
 | `build-smoke.cjs` | 빌드 복원, 정신력 부족, 장비 비교 및 패시브 배분 |
 | `dps-smoke.cjs` | 사냥과 보스전 설정 전환, 무기 비교, 실측값 |

@@ -39,6 +39,7 @@ function conflicts(a,b){
  if(a===b)return true
  return opposed.some(([leader,...others])=>a===leader&&others.includes(b)||b===leader&&others.includes(a))
 }
+export const incompatibleSupports=(a,b)=>a!==b&&conflicts(family(a),family(b))
 function supportRank(s,c,spirit){
  const id=family(s.id)
  let caution='',auto=true,score=20,reason='공개 젬 자료에서 이 스킬의 연결 후보로 제시한 보조입니다.'

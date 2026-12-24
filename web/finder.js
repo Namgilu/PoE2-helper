@@ -4,7 +4,8 @@ import {ascTitle,branches} from './ascendancy.js'
 import {nodeName,nodeStats} from './tree.js'
 import {uniqueIcon} from './unique-icons.js'
 import {makeUniqueIndex,searchUniques} from './unique-index.js'
-import {tagLabels} from './finder-tags.js'
+import {tagCategories,tagLabels} from './finder-tags.js'
+import {messages as englishTags} from './locales/en/finder-tags.js'
 import {finderRows,getLock,hasFilters} from './finder-plan.js'
 import {previewBuild} from './finder-preview.js'
 import {gemLevelAt} from './gem-planner.js'
@@ -15,6 +16,24 @@ const modes={
  tags:['태그로 빌드 찾기','직업과 원하는 효과 조합하기','tree','태그']
 }
 const perPage=24
+const kinds={direct:'직접 유발',conditional:'조건부 유발',benefit:'기존 효과 활용',gear:'장비 연계',support:'보조 젬 연계'}
+const normalizeTag=text=>text.toLowerCase().replace(/[\s_-]/g,'').replace(/armour/g,'armor')
+
+// Show the same evidence before and after applying a build. Keep each text
+// node separate so the active language pack can translate it independently.
+function reasons(details,notes,e){
+ if(!details?.length)return (notes||[]).map(note=>`<p class="fd-reason">${e(note)}</p>`).join('')
+ return details.map(({key,kind,note})=>{
+  const label=note&&Object.hasOwn(kinds,kind)?kind:'gem'
+  return `<p class="fd-reason fd-effect" data-kind="${label}">
+   <b>${e(tagLabels[key])}</b><span>${kinds[label]||'젬 분류'}</span>${note?`<span>${e(note)}</span>`:''}</p>`
+ }).join('')
+}
+const cautions=(finder,e)=>(finder?.warnings||[]).map(note=>`<p class="fd-caution">${e(note)}</p>`).join('')
+export function finderConditions(finder,e){
+ const html=reasons(finder?.details,finder?.conditions,e)+cautions(finder,e)
+ return html?`<div class="fd-conditions"><h3>선택한 태그의 조건</h3>${html}</div>`:''
+}
 
 export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,apply}){
  const name=x=>`<span data-entry="${e(x.id)}">${e(x.name)}</span>`
@@ -51,6 +70,9 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
   let role=hasFilters(profile)?profile.role:'',branch=b.branch,filters=[...profile.finderTags]
   let selected=mode==='skill'&&id?id:mode==='unique'&&id&&id!==profile.lockedUnique?'':skill.id
   let query='',group='',favorites=false,limit=perPage,expanded=mode==='tags'
+  let tagQuery='',category=(tagCategories.find(c=>c.keys.includes(filters[0]))||tagCategories[0]).id
+  const searchable=new Map(Object.entries(tagLabels).map(([key,label])=>
+   [key,[label,localize(label),englishTags[label]||'',key].map(normalizeTag)]))
   let index,choice,rows=[],hits=[]
   const $=sel=>modal.querySelector(sel)
   const groupChoices=groups=>Object.fromEntries([...new Set(groups)].sort((a,b)=>localize(a).localeCompare(localize(b),language())).map(g=>[g,g]))
@@ -60,8 +82,56 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
   box('빌드 찾기','',true)
   modal.classList.add('fd-dialog')
   $('.box-body').append(root)
+  function tagPicker(){
+   return `<details class="fd-filters" ${expanded?'open':''}>
+    <summary><b>태그 조합</b> <span class="fd-selected-count">${filters.length||'모든 효과'}</span>
+     <span class="fd-folded">${tags(filters.slice(0,3))}${filters.length>3?' +'+(filters.length-3):''}</span></summary>
+    <div class="fd-tag-tools">
+     <div class="fd-lookup">${icon('search',17)}
+      <input type="search" id="finderTagSearch" placeholder="태그 검색" aria-label="태그 검색" aria-controls="fdTagOptions" autocomplete="off" value="${e(tagQuery)}">
+      <button data-faction="clear-query" aria-label="태그 검색어 지우기">${icon('close',16)}</button>
+     </div>
+     <div class="fd-picked">${html(filters,key=>`<button data-fremove="${key}" title="선택 해제"><span>${e(tagLabels[key])}</span>${icon('close',13)}</button>`)}</div>
+     <div class="fd-hint"><button data-faction="example">워리어 + 출혈 예시</button><button data-faction="clear" ${filters.length?'':'disabled'}>태그 지우기</button></div>
+    </div>
+    <div class="fd-categories" role="group" aria-label="태그 분류">
+     ${html(tagCategories,c=>{
+      const count=c.keys.filter(k=>filters.includes(k)).length
+      return `<button data-fcategory="${c.id}" aria-controls="fdTagOptions"><span>${e(c.label)}</span>${count?`<b>${count}</b>`:''}${icon('down',13)}</button>`
+     })}
+    </div>
+    <div id="fdTagOptions" class="fd-tags">
+     ${html(tagCategories,c=>html(c.keys,key=>`<button data-ftag="${key}" data-category="${c.id}" aria-pressed="${filters.includes(key)}">${e(tagLabels[key])}</button>`))}
+     <small role="status" id="fdNoTag" hidden>일치하는 태그가 없습니다.</small>
+    </div>
+    <small class="fd-help">모든 태그에 맞는 젬 중 선택한 직업에 어울리는 젬을 먼저 보여줍니다.</small>
+   </details>`
+  }
+  // Update the existing controls in place, preserving IME composition and
+  // the last category while searching across all groups.
+  function filterTags(){
+   const q=normalizeTag(tagQuery)
+   $('[data-faction=clear-query]').hidden=!tagQuery
+   for(const button of root.querySelectorAll('[data-fcategory]'))
+    button.setAttribute('aria-expanded',String(!q&&category===button.dataset.fcategory))
+   let count=0
+   for(const button of root.querySelectorAll('[data-ftag]')){
+    const visible=q?searchable.get(button.dataset.ftag).some(s=>s.includes(q)):button.dataset.category===category
+    button.hidden=!visible
+    if(visible)count++
+   }
+   $('#fdTagOptions').hidden=!q&&!category
+   $('#fdNoTag').hidden=!q||count>0
+  }
+  function clearTagQuery(){
+   const input=$('#finderTagSearch')
+   tagQuery=input.value=''
+   filterTags()
+   input.focus()
+  }
   function draw(){
    const unique=mode==='unique'
+   const tagScroll=$('#fdTagOptions')?.scrollTop||0
    if(unique&&!index)index=makeUniqueIndex(data,localize)
    const groups=groupChoices(unique?index.map(r=>r.item.group):data.skills.flatMap(s=>s.groups))
    const lock=getLock(data,lockedUnique)
@@ -72,11 +142,7 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
     <small>Lv. ${level}</small>
    </div>
    ${lock?`<div class="fd-lock">${icon('shield',17)}<b>고정할 아이템</b>${name(lock)}<button data-faction="unpin">고정 해제 ${icon('close',14)}</button></div>`:''}
-   <details class="fd-filters" ${expanded?'open':''}><summary><b>태그 조합</b> ${filters.length?tags(filters):'<span>모든 효과</span>'}</summary>
-    <div class="fd-tags">${html(Object.entries(tagLabels),([key,title])=>`<button data-ftag="${key}" aria-pressed="${filters.includes(key)}">${title}</button>`)}</div>
-    <div class="fd-hint"><small>모든 태그에 맞는 젬 중 선택한 직업에 어울리는 젬을 먼저 보여줍니다.</small>
-     <button data-faction="example">워리어 + 출혈 예시</button><button data-faction="clear">태그 지우기</button></div>
-   </details>
+   ${tagPicker()}
    <div class="fd-body">
     <div class="fd-left">
      <div class="fd-search">
@@ -92,6 +158,14 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
    <div class="fd-foot"><small id="fdNote"></small><button class="primary" id="finderApply" disabled>빌드 적용 ${icon('arrow',17)}</button></div>`
    rows=finderRows(data,{tags:filters,role,level,lockedUnique})
    $('.fd-filters').ontoggle=ev=>{if(ev.target.isConnected)expanded=ev.target.open}
+   $('#finderTagSearch').oninput=ev=>{tagQuery=ev.target.value;filterTags();$('#fdTagOptions').scrollTop=0}
+   $('#finderTagSearch').onkeydown=ev=>{
+    if(ev.key!=='Escape'||ev.isComposing||!tagQuery)return
+    ev.preventDefault()
+    clearTagQuery()
+   }
+   filterTags()
+   $('#fdTagOptions').scrollTop=tagScroll
    $('#finderSearch').oninput=ev=>{query=ev.target.value;limit=perPage;results()}
    $('#finderGroup').onchange=ev=>{group=ev.target.value;limit=perPage;results()}
    $('#finderRole').onchange=ev=>{role=ev.target.value;branch='';if(mode==='tags')selected='';draw()}
@@ -144,6 +218,7 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
    }
    const p=previewBuild(data,{...choice,focus:b.focus,gemLevel:row.skill.id===skill.id?b.gemLevel:row.skill.tier,
     slots:b.slots,spirit:b.spirit,reserved:b.reserved,extraReservation:b.extraReservation,minionCount:b.minionCount})
+   const lines=(row.lines||[]).filter(l=>l.downside||!row.details?.some(d=>d.kind==='gear'&&d.note===l.line))
    host.innerHTML=`${itemHeader}
     ${unique?`<div class="fd-linked"><label for="fdLinked">추천 스킬 젬 <b>${rows.length}</b></label>
     <select id="fdLinked">${options(Object.fromEntries(rows.map(r=>[r.skill.id,r.skill.name])),row.skill.id)}</select></div>`:''}
@@ -151,26 +226,39 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
     ${gemLevelAt[row.skill.tier]>level?`<p class="fd-caution"><span>젬 요구 레벨</span> · Lv. ${gemLevelAt[row.skill.tier]}</p>`:''}
     <p class="fd-desc">${e(row.skill.desc)}</p>
     ${row.generic?'<p class="fd-caution">장착 가능한 조합입니다. 스킬을 강화하는 고유 효과는 확인되지 않았습니다.</p>':''}
-    ${html(row.lines||[],l=>`<p class="${l.downside?'fd-caution':'fd-reason'}"><b>${l.downside?'불리한 옵션':l.kind==='conditional'?'조건부':'직접 관련'}</b> <span>${e(l.line)}</span></p>`)}
-    ${html(row.evidence,note=>`<p class="fd-reason">${e(note)}</p>`)}
+    ${reasons(row.details,row.evidence,e)}
+    ${cautions(p,e)}
+    ${html(lines,l=>`<p class="${l.downside?'fd-caution':'fd-reason'}"><b>${l.downside?'불리한 옵션':l.kind==='conditional'?'조건부':'직접 관련'}</b> <span>${e(l.line)}</span></p>`)}
     ${recommendations(p)}`
    if(unique)$('#fdLinked').onchange=ev=>{selected=ev.target.value;preview(rows.find(r=>r.skill.id===selected))}
   }
   root.onclick=ev=>{
    const target=ev.target.closest('button')
    if(!target)return
-   const {fmode,fskill,fitem,ftag,faction}=target.dataset
+   const {fmode,fskill,fitem,ftag,faction,fcategory,fremove}=target.dataset
    if(target.id==='finderApply'){if(choice)apply(choice);return}
    const scroll=$('#fdList').scrollTop
    expanded=$('.fd-filters').open
    if(fmode){mode=fmode;group=query='';limit=perPage;expanded=mode==='tags';draw();return}
-   if(fskill||fitem){
+   if(faction==='clear-query'){
+    clearTagQuery()
+   }else if(fcategory){
+    category=category===fcategory&&!normalizeTag(tagQuery)?'':fcategory
+    tagQuery=$('#finderTagSearch').value=''
+    filterTags()
+    $('#fdTagOptions').scrollTop=0
+   }else if(fskill||fitem){
     if(fitem){lockedUnique=fitem;selected=''}
     else selected=fskill
     draw();$('#fdList').scrollTop=scroll
-   }else if(ftag){
-    filters=filters.includes(ftag)?filters.filter(k=>k!==ftag):[...filters,ftag]
-    draw();$(`[data-ftag="${ftag}"]`).focus({preventScroll:true})
+   }else if(ftag||fremove){
+    const key=ftag||fremove
+    filters=filters.includes(key)?filters.filter(k=>k!==key):[...filters,key]
+    limit=perPage
+    draw()
+    const button=$(`[data-ftag="${key}"]`)
+    const next=button.hidden?$('#finderTagSearch'):button
+    next.focus({preventScroll:true})
    }else if(faction==='more'){
     limit+=perPage;results();$('#fdList').scrollTop=scroll
    }else if(faction==='favorites'){
@@ -180,7 +268,9 @@ export function makeFinder({e,html,icon,options,modal,box,dbLink,match,state,app
    }else if(faction==='clear'){
     filters=[];draw()
    }else if(faction==='example'){
-    role='Warrior';filters=['bleed'];branch=selected=group=query='';mode='tags';limit=perPage;draw()
+    role='Warrior';filters=['bleed'];branch=selected=group=query=tagQuery='';mode='tags';limit=perPage
+    category=tagCategories.find(c=>c.keys.includes('bleed')).id
+    draw()
    }
   }
   draw()

@@ -6,7 +6,7 @@
 
 <p align="center">
   See what makes a skill stronger in <strong>Path of Exile 2</strong> and what you might lose when you swap gear.<br>
-  <code>v0.11.0</code>　Windows x64 · macOS 13 or later　|　English · 한국어
+  <code>v0.12.0</code>　Windows x64 · macOS 13 or later　|　English · 한국어
 </p>
 
 <p align="center">
@@ -87,7 +87,7 @@ Start on the **Build Guide** home screen with what you already know.
 | --- | --- |
 | A piece of gear you want to keep | **Find builds by unique item** lets you lock one unique and choose a compatible skill. |
 | A favourite skill | **Find builds by skill gem** shows suggested supports and passives for your main gem. |
-| A playstyle | **Find builds by tag** lets you pick a class and combine tags such as Bleeding and Melee. |
+| A playstyle | **Find builds by tag** offers 79 tags in 8 categories. Search in English or Korean and check which conditions, items and supports make each effect work. |
 
 Try the **Warrior + Bleeding example**. Results match every selected tag. Check which skills need another source of chance to inflict Bleeding. [Preview and apply a build](docs/GUIDE.en.md#finder)
 

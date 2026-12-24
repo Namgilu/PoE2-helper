@@ -1,4 +1,5 @@
 export const messages={
+ '직접 사용하는 스킬인지 확인하고 아이템에 적힌 발동 조건을 맞추세요.':'Check that you use the skill yourself and meet the condition on the item.',
  '이 무기로는 탄약을 장전하거나 발사할 수 없습니다. 탄약이 필요한 스킬에는 다른 무기를 확인하세요.':'This weapon cannot load or fire ammunition. Use a different weapon for these skills.',
  '탄약을 장전하는 석궁 스킬입니다. 재장전 속도와 발사 속도를 구분하세요.':'These crossbow skills load ammunition. Reload speed is separate from firing speed.',
  '주변에 적이 없고 반복 가능한 활 공격이어야 합니다. 추가 반복이 모두 같은 적에게 명중하지는 않습니다.':'Requires a repeatable bow attack with no enemies nearby. Repeats may hit different targets.',
@@ -7,6 +8,11 @@ export const messages={
  '재사용 대기시간이 있는 스킬입니다. 회복 속도는 공격 속도나 장전 속도와 별도로 적용됩니다.':'This skill has a cooldown. Cooldown recovery is separate from attack speed and reload speed.',
  '스킬 설명에 중독 유발 효과가 있습니다. 중독의 강도·지속시간·중첩과 명중 피해를 구분하세요.':'This skill can inflict Poison. Check its magnitude, duration and stacks separately from hit damage.',
  '명중 시 중독시킬 수 있는 피해가 필요합니다. 물리·카오스 피해가 남는지, 중독을 유발할 수 있는지 확인하세요.':'Check whether the hit retains Physical or Chaos damage and can inflict Poison.',
+ '이 무기로 명중해야 꿰뚫기를 유발합니다. 피해 전환 후 물리 피해가 남는지 확인하세요.':'Hit with this weapon to Impale. Check that the hit retains Physical damage after conversion.',
+ '이 무기로 동결된 적을 명중해야 꿰뚫기를 유발합니다. 꿰뚫기 강도 계산에 냉기 피해도 반영됩니다.':'Hit a Frozen enemy with this weapon to Impale. Cold damage also counts towards Impale Magnitude.',
+ '치명타로 명중해야 꿰뚫기를 유발합니다. 치명타 확률과 명중 시 남는 물리 피해를 확인하세요.':'Only Critical Hits trigger this Impale. Check your Critical Hit Chance and how much Physical damage the hit retains.',
+ '이 무기로 적을 명중해야 방어구를 파괴합니다. 한 번에 완전히 파괴되는지는 적의 방어도에 따라 달라집니다.':'Hit an enemy with this weapon to Break Armour. Whether one hit Fully Breaks Armour depends on how much Armour the enemy has.',
+ '치명타로 명중해야 방어구를 파괴합니다. 치명타 확률과 적의 남은 방어도를 확인하세요.':'Only Critical Hits trigger this Armour Break. Check your Critical Hit Chance and the enemy’s remaining Armour.',
  '주문 투사체의 경로에 영향을 줄 수 있습니다. 반지의 좌우 위치와 투사체 자체의 제한을 확인하세요.':'May affect spell projectile behaviour. Check the ring slot and restrictions on the projectile.',
  '활로 화살 비를 내리는 효과입니다. 투사체 수가 늘어도 한 대상에 대한 명중 간격 제한이 있습니다.':'This bow skill rains arrows. The interval between hits on the same enemy still applies.',
  '활 공격 시 생명력 플라스크에 충전이 남아 있어야 합니다. 회복에 쓸 충전도 줄어듭니다.':'Your Life Flask needs enough charges for the bow attack. You will have fewer charges for healing.',

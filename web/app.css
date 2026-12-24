@@ -141,6 +141,12 @@ td,th{border-bottom:1px solid var(--line);padding:9px;text-align:right}
 th{color:var(--dim);font-weight:500;background:#19232f}
 td:first-child,th:first-child{text-align:left}
 .loss{color:#ff988b}
+#tagAudit .footrow{flex-wrap:wrap;gap:0 12px}
+#tagAudit .footrow b{color:var(--mint)}
+#tagAudit ul{list-style:none;margin:8px 0 0;padding:0;max-height:14rem;overflow:auto}
+#tagAudit li{font-size:13px;color:var(--soft);padding:6px 0;overflow-wrap:anywhere}
+#tagAudit [data-audit-tag]{display:inline-flex;max-width:100%;gap:5px;color:var(--gold);white-space:normal;border-bottom:1px dashed currentColor}
+#tagAudit [data-audit-tag]:hover{color:var(--mint)}
 .gain{color:var(--mint)}
 summary{cursor:pointer;display:list-item}
 details{margin:13px 0;font-size:13px;color:var(--soft)}

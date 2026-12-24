@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {tagLabels,matchTags,weaponsForRole,recommendedRole,tagPassives} from '../web/finder-tags.js'
+import {tagLabels,rawTagLabels,tagCategories,matchTags,weaponsForRole,recommendedRole,tagPassives,tagSupportIds} from '../web/finder-tags.js'
 import {messages} from '../web/locales/en/finder-tags.js'
 import {graphFor} from '../web/guide.js'
 import {ascGraph} from '../web/ascendancy.js'
@@ -18,11 +18,32 @@ assert.equal(find(['bleed'],'Rake').conditional,false)
 assert.equal(find(['bleed'],'Blade_Plunge').conditional,true)
 assert.match(find(['bleed'],'Blade_Plunge').evidence.join(' '),/핏빛 태세/)
 assert.equal(find(['bleed'],'Lightning_Arrow'),undefined)
+assert.deepEqual(tagCategories.flatMap(c=>c.keys).sort(),[...tags].sort())
+assert.ok(tagCategories.every(c=>messages[c.label]))
+assert.equal(new Set(tags.flatMap(k=>rows([k]).map(r=>r.skill.id))).size,rows([]).length)
+for(const [k,label] of Object.entries(rawTagLabels)){
+ const byTag=new Set(rows([k]).map(r=>r.skill))
+ for(const s of data.skills)if(!s.unreviewed&&s.tags.includes(label))assert.ok(byTag.has(s),s.id+' '+k)
+}
+for(const [key,id] of [['bleed','Bloodhounds_Mark'],['shock','Electrocution_Trap'],['freeze','Frost_Darts']])
+ assert.equal(find([key],id),undefined,id)
 for(const [key,ids] of Object.entries({
- bleed:['Haemorrhage','Bloodhounds_Mark','Blood_Hunt'],poison:['Cobra_Lash'],
- ignite:['Explosive_Shot','Elemental_Sundering'],shock:['Shockchain_Arrow','Charged_Slash','Electrocution_Trap','Elemental_Sundering'],
- freeze:['Frost_Darts','Elemental_Sundering'],stun:['Boneshatter','Wing_Blast']
-}))for(const id of ids)assert.equal(find([key],id),undefined,id)
+ bleed:['Haemorrhage','Blood_Hunt'],poison:['Cobra_Lash'],
+ ignite:['Explosive_Shot','Elemental_Sundering'],shock:['Shockchain_Arrow','Elemental_Sundering'],
+ freeze:['Elemental_Sundering','Fragmentation_Rounds'],stun:['Boneshatter','Wing_Blast']
+}))for(const id of ids){
+ const result=find([key],id)
+ assert.equal(result?.details[0].kind,'benefit',id)
+ assert.equal(result.conditional,true)
+}
+assert.equal(find(['ignite'],'Incinerate').details[0].kind,'direct')
+assert.equal(find(['shock'],'Charged_Slash').details[0].kind,'conditional')
+assert.equal(find(['chain','frenzy'],'Spiral_Volley').details[0].kind,'conditional')
+assert.equal(find(['buff'],'Emergency_Reload').conditional,false)
+assert.equal(find(['electrocute'],'Electrocution_Trap').details[0].kind,'direct')
+assert.equal(find(['pin'],'Bone_Cage').details[0].kind,'direct')
+assert.ok(find(['ammo','pierce'],'High_Velocity_Rounds'))
+assert.equal(find(['impale'],'Fragmentation_Rounds'),undefined)
 const warrior=rows(['bleed','melee'],'Warrior')
 assert.equal(warrior[0].weapon,'철퇴')
 assert.ok(warrior.every(r=>r.role==='Warrior'))
@@ -37,6 +58,50 @@ assert.equal(find(['slam'],'Shockwave_Totem','Druid').weapon,'원시')
 const spiral=find(['projectile','frenzy'],'Spiral_Volley','Ranger')
 assert.equal(spiral.weapon,'활')
 assert.match(spiral.evidence.join(' '),/충전/)
+const armour='armour-break'
+for(const [key,ids] of [
+ ['impale',['Bonestorm','Whirling_Blades','Cluster_Trap','Ethereal_Knives']],
+ [armour,['Armour_Breaker','Resonating_Shield','Armour_Piercing_Rounds']]
+])for(const id of ids)assert.equal(find([key],id).conditional,false,id)
+for(const id of ['Blood_Hunt','Bone_Offering','Engage','Armour_Piercing_Rounds'])
+ assert.equal(find(['impale'],id),undefined,id)
+assert.equal(find([armour],'Arctic_Howl'),undefined)
+assert.equal(rows([armour,'melee'],'Warrior')[0].skill.id,'Armour_Breaker')
+assert.equal(find(['impale','spell'],'Bonestorm').conditional,false)
+for(const [key,id,condition] of [
+ ['impale','Blade_Vortex',/추출.*직접 꿰뚫을 수 없습니다/],
+ ['impale','Electrocution_Trap',/전기 처형/],
+ ['impale','Spiral_Volley',/보조.*추출할 수 없/],
+ [armour,'Molten_Blast',/점화/],[armour,'Ferocious_Roar',/강화한 공격/],
+ [armour,'Leap_Slam',/소모/],[armour,'Sunder',/완전히 파괴된/],
+ [armour,'Gas_Arrow',/부식.*중독/],[armour,'Perfect_Strike',/약점 이용.*파괴할 수 없/]
+]){
+ const r=find([key],id)
+ assert.ok(r.conditional,id)
+ assert.match(r.evidence.join(' '),condition)
+}
+assert.deepEqual(tagSupportIds(data,spiral.skill,'impale'),['Impale'])
+const both=find([armour,'impale'],'High_Velocity_Rounds')
+assert.equal(both.conditional,true)
+assert.equal(both.evidence.length,2)
+for(const [key,id,block] of [['impale','Cluster_Trap','Cannot Impale'],[armour,'Armour_Breaker','Cannot Break Armour']]){
+ const s=find([key],id).skill
+ const blocked={...s,facts:[...s.facts,block]}
+ assert.deepEqual(matchTags({skills:[blocked],supports:data.supports},{tags:[key]}),[])
+}
+const impaler=find(['impale'],'Bonestorm')
+const impaleNodes=tagPassives(data,{...impaler,tags:impaler.matched})
+assert.ok(impaleNodes.some(n=>n.evidence.includes('Impales inflicted with Spells')))
+assert.ok(!impaleNodes.some(n=>n.evidence.includes('Necrotic Poison')))
+const extractor=find(['impale'],'Blade_Vortex')
+const extractNodes=tagPassives(data,{...extractor,tags:extractor.matched})
+assert.ok(extractNodes.length&&extractNodes.every(n=>/extract an additional Impale/i.test(n.evidence)))
+const breaker=find([armour],'Armour_Breaker','Warrior')
+const armourNodes=tagPassives(data,{...breaker,tags:breaker.matched,branch:'Warrior2'})
+assert.ok(armourNodes.some(n=>n.asc&&n.node.en==="Anvil's Weight"))
+assert.ok(armourNodes.every(n=>!/Armour Break taken/.test(n.evidence)))
+const spender=find([armour],'Perfect_Strike','Warrior')
+assert.ok(!tagPassives(data,{...spender,tags:[armour],branch:'Warrior2'}).some(n=>n.node.en==="Anvil's Weight"))
 for(const [candidate,branch,key] of [[mace,'Warrior1','bleed'],[spiral,'Ranger1','frenzy']]){
  const options={...candidate,tags:candidate.matched,branch}
  const hits=tagPassives(data,options)

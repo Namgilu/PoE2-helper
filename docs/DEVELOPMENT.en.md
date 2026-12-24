@@ -74,7 +74,10 @@ go vet ./...
 node --test scripts/*.test.mjs
 node scripts/check-builds.mjs
 node scripts/check-damage.mjs
+node scripts/check-tags.mjs
 ```
+
+`check-tags.mjs` checks raw skill gem tags, including unreviewed gems, against searchable filters. Pass a catalog JSON path to check another snapshot. Unlisted tags and their gems are reported with exit code 1. Support-only and Spirit-only tags are outside this check. Run `finder-smoke.cjs` and `tag-audit-smoke.cjs` on separate temporary servers to test the filters and a simulated catalog update.
 
 `check-builds.mjs` varies the class, Ascendancy and goal across 231 skill gems and checks paths with 113 regular passive points and 8 Ascendancy points. `check-damage.mjs` uses simulated weapons and enemies to test damage values, support gems and conditional effects. Use the [test sheet](GUIDE.en.md#worksheet) to compare estimates with your character’s in-game DPS.
 

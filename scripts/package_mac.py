@@ -80,7 +80,7 @@ info = {
     "CFBundleName":native["ko"]["app"], "CFBundleDisplayName":native["ko"]["app"],
     "CFBundleExecutable":"ExileGuide", "CFBundleIdentifier":"local.exileguide.desktop",
     "CFBundlePackageType":"APPL", "CFBundleIconFile":"AppIcon",
-    "CFBundleShortVersionString":"0.11.0", "CFBundleVersion":"14",
+    "CFBundleShortVersionString":"0.12.0", "CFBundleVersion":"16",
     "CFBundleDevelopmentRegion":"ko", "CFBundleLocalizations":locale_codes,
     "NSHighResolutionCapable":True, "LSMinimumSystemVersion":"13.0",
     "NSAppTransportSecurity":{"NSAllowsLocalNetworking":True},

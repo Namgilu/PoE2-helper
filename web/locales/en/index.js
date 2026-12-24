@@ -12,6 +12,7 @@ import * as uniqueSkills from './unique-skills.js'
 import * as finder from './finder.js'
 import * as finderAffixes from './finder-affixes.js'
 import * as finderTags from './finder-tags.js'
+import * as tagAudit from './tag-audit.js'
 import * as finderLock from './finder-lock.js'
 import * as efficiency from './efficiency.js'
 import * as engine from './efficiency-engine.js'
@@ -20,7 +21,7 @@ import * as slotEfficiency from './efficiency-slots.js'
 import equipment from './items.js'
 
 const hangul=/[가-힣]/
-const modules=[core,ai,skills,gear,dps,tree,uniques,uniqueSkills,efficiency,engine,itemEfficiency,slotEfficiency,finder,finderTags,finderLock,finderAffixes]
+const modules=[core,ai,skills,gear,dps,tree,uniques,uniqueSkills,efficiency,engine,itemEfficiency,slotEfficiency,finder,finderTags,finderLock,finderAffixes,tagAudit]
 const substitutions=modules.flatMap(part=>part.patterns||[])
 const labels=new Map(modules.flatMap(part=>Object.entries(part.messages)).reverse())
 const escapeRegexp=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')

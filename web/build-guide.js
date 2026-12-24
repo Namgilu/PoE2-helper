@@ -4,6 +4,7 @@ import {auditSynergy} from './synergy.js'
 import {ascTitle,branches,ascGraph} from './ascendancy.js'
 import {nodeName,nodeStats} from './tree.js'
 import {analyzeSkill} from './skill-rules.js'
+import {finderConditions} from './finder.js'
 import {finderAnalysis,weaponsFor} from './finder-plan.js'
 import {planGems} from './gem-planner.js'
 import {mountGear} from './gear-ui.js'
@@ -142,7 +143,7 @@ export function makeBuildGuide({$,e,html,icon,heading,roleSelect,options,dbLink,
    return `<div class="columns"><div class="stack">
     <section class="panel conditions">${heading('bolt','발동과 강화 조건',`<button class="subtle" data-do="glossary">${icon('book',16)} 용어 설명</button>`)}
      <p class="lab-summary">${e(a.overview||skill.desc)}</p>
-     ${a.finder?.conditions.length?`<div class="fd-conditions"><h3>선택한 태그의 조건</h3>${html(a.finder.conditions,s=>`<p>${e(s)}</p>`)}</div>`:''}
+     ${finderConditions(a.finder,e)}
      ${html(a.conditions,({title,text,evidence},i)=>`<div class="step"><div class="num">${i+1}</div><div><h3>${e(title)}</h3><p>${e(text)}</p>${source(evidence)}</div></div>`)}
      ${warn(a.warnings)}
 

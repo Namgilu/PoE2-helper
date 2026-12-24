@@ -1,4 +1,4 @@
-Exile Guide 0.11.0 for Path of Exile 2
+Exile Guide 0.12.0 for Path of Exile 2
 Windows x64 and macOS 13 or later
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
@@ -16,8 +16,12 @@ Getting started
    Select Main skill to find related items. Expand a modifier in an item's details to see conditions and related active gems. Matches include drawbacks. Unverified combinations may be missing.
 
 Find a build
+Browse 79 tags in 8 categories. Search in English or Korean. Read each condition to see whether a gem applies an effect, uses an existing effect or requires gear or a support. Check warnings before combining supports.
+The app checks skill gem tags on startup and after a catalog update. Select Check tags to see unlisted categories and affected gems in the patch panel.
+
 1. In Build Guide, choose Find builds by unique item, Find builds by skill gem or Find builds by tag. You can lock one unique item.
 2. Open the Warrior + Bleeding example and add Melee. Results match all selected tags. Look for skills that need a separate source of chance to inflict Bleeding.
+   Try Impale and Armour Break together. Select High Velocity Rounds to see which effect to apply first and which support to socket manually.
 3. Pick a class and skill, then optionally an Ascendancy. Preview supports, passive candidates, modifiers by slot and unique items.
 4. Apply build returns supports to automatic selection and shares the locked item and tags across Mapping and Boss fights. Enter your actual item rolls separately in DPS check. Your in-game gear and passives stay unchanged.
 

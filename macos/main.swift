@@ -498,12 +498,35 @@ private final class GuideApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         click('nav [data-page=home]');
         if(!get('h1')?.textContent.includes('번개 화살')) throw Error(document.body.innerText.slice(0,100));
         click('.fd-menu [data-find-build=tags]');
+        if(document.querySelectorAll('[data-fcategory]').length < 8 ||
+           document.querySelectorAll('[data-ftag]').length < 79) throw Error('Missing tag controls');
+        const tagSearch = get('#finderTagSearch');
+        tagSearch.value = 'electrocution';
+        tagSearch.dispatchEvent(new Event('input'));
+        if(get('[data-ftag=electrocute]').hidden || !get('[data-ftag=shock]').hidden)
+            throw Error('Bilingual tag search');
+        click('[data-faction=clear-query]');
+        click('[data-fcategory=activation]');
+        click('[data-ftag=buff]');
+        click('[data-fskill=Emergency_Reload]');
+        if(!get('#fdPreview [data-kind=gem]')) throw Error('Buff tag');
         click('[data-faction=example]');
+        click('[data-fcategory=combat]');
         click('[data-ftag=melee]');
         checkSelect('#finderRole', 5);
         if(get('#finderRole').value!=='Warrior' || get('#finderApply').disabled ||
             !get('#fdPreview .fd-recs details') || document.querySelectorAll('.fd-tags [aria-pressed=true]').length!==2)
             throw Error('Combined build finder');
+        click('[data-faction=clear]');
+        if(get('[data-ftag=impale]').hidden) click('[data-fcategory=status]');
+        click('[data-ftag=impale]');
+        click('[data-ftag=armour-break]');
+        click('[data-fskill=High_Velocity_Rounds]');
+        const reasons = get('#fdPreview').innerText;
+        if(!get('#fdPreview [data-kind=support]') || !get('#fdPreview [data-kind=benefit]') ||
+            !reasons.includes('꿰뚫기 보조') || !reasons.includes('완전히 파괴된') ||
+            get('[data-fskill=Armour_Breaker]') || get('#finderApply').disabled)
+            throw Error('Impale and Armour Break filters');
         click('#dialog [data-do=close]');
         await new Promise(resolve=>setTimeout(resolve,60));
         click('.lab-tabs [data-guide=efficiency]');

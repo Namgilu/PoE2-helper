@@ -16,6 +16,10 @@ const spell=s=>tagged(s,'주문')&&s.damage?.base&&!tagged(s,'공격')&&!tagged(
 const bow=s=>attack(s)&&s.groups.includes('활')&&tagged(s,'투사체')
 const minion=s=>tagged(s,'소환수')&&(tagged(s,'유지형')||['Raise_Zombie','Unearth'].includes(s.id))
 const physical=s=>attack(s)&&Object.values(s.damage.conversion||{}).reduce((a,b)=>a+b,0)<100
+const canImpale=s=>!fact(s,/\b(?:cannot|never) (?:inflict )?impales?\b/i)
+const canBreakArmour=s=>!fact(s,/\b(?:cannot|never) break armou?r\b/i)
+const criticalHit=s=>!fact(s,/\b(?:cannot|never) (?:deal |inflict )?crit(?:ical)?\b/i)&&
+ (attack(s)||spell(s)&&s.damage.crit>0&&!tagged(s,'소환수'))
 const ailments=[
  [/^(감전 확률|플레이어가 유발하는 감전의 강도) #% 증가$/,'번개',/cannot.*shock/i],
  [/^(점화 강도|인화성 강도|이 무기로 유발하는 점화의 강도) #% 증가$/,'화염',/cannot.*ignite/i],
@@ -57,6 +61,7 @@ function compatible(group,s){
 }
 
 const reasons={
+ onHit:'직접 사용하는 스킬인지 확인하고 아이템에 적힌 발동 조건을 맞추세요.',
  blocked:'이 무기로는 탄약을 장전하거나 발사할 수 없습니다. 탄약이 필요한 스킬에는 다른 무기를 확인하세요.',
  reload:'탄약을 장전하는 석궁 스킬입니다. 재장전 속도와 발사 속도를 구분하세요.',
  repeat:'주변에 적이 없고 반복 가능한 활 공격이어야 합니다. 추가 반복이 모두 같은 적에게 명중하지는 않습니다.',
@@ -65,6 +70,11 @@ const reasons={
  cooldown:'재사용 대기시간이 있는 스킬입니다. 회복 속도는 공격 속도나 장전 속도와 별도로 적용됩니다.',
  poison:'스킬 설명에 중독 유발 효과가 있습니다. 중독의 강도·지속시간·중첩과 명중 피해를 구분하세요.',
  poisonHit:'명중 시 중독시킬 수 있는 피해가 필요합니다. 물리·카오스 피해가 남는지, 중독을 유발할 수 있는지 확인하세요.',
+ impaleWeapon:'이 무기로 명중해야 꿰뚫기를 유발합니다. 피해 전환 후 물리 피해가 남는지 확인하세요.',
+ impaleFrozen:'이 무기로 동결된 적을 명중해야 꿰뚫기를 유발합니다. 꿰뚫기 강도 계산에 냉기 피해도 반영됩니다.',
+ impaleCrit:'치명타로 명중해야 꿰뚫기를 유발합니다. 치명타 확률과 명중 시 남는 물리 피해를 확인하세요.',
+ breakWeapon:'이 무기로 적을 명중해야 방어구를 파괴합니다. 한 번에 완전히 파괴되는지는 적의 방어도에 따라 달라집니다.',
+ breakCrit:'치명타로 명중해야 방어구를 파괴합니다. 치명타 확률과 적의 남은 방어도를 확인하세요.',
  spellProjectile:'주문 투사체의 경로에 영향을 줄 수 있습니다. 반지의 좌우 위치와 투사체 자체의 제한을 확인하세요.',
  rain:'활로 화살 비를 내리는 효과입니다. 투사체 수가 늘어도 한 대상에 대한 명중 간격 제한이 있습니다.',
  flask:'활 공격 시 생명력 플라스크에 충전이 남아 있어야 합니다. 회복에 쓸 충전도 줄어듭니다.',
@@ -102,11 +112,50 @@ function link(item,line,skills){
  }
  const direct=(key,test)=>result('direct',key,test)
  const conditional=(key,test)=>result('conditional',key,test)
+ // Only explicit positive grants may add a missing finder effect. A bonus
+ // against an afflicted enemy or a magnitude modifier is not a source.
+ const grants=(tag,key,test)=>{
+  const row=conditional(key,test)
+  if(tag&&row.skills.length&&!item.partial&&!downside)row.grants=tag
+  return row
+ }
  if(item.unreviewed)return result('unknown','review')
  if(text===ammoLock)return direct('blocked',s=>tagged(s,'탄약'))
  if(/^재장전 속도 #% (증가|감소)$/.test(text))return direct('reload',s=>tagged(s,'탄약'))
  if(/^스킬 부여: /.test(text))return result('general','grant')
  if(characterStats.some(pattern=>pattern.test(text)))return result('general','general')
+ // Only effects that apply to enemies on hit. Extraction, self-break and
+ // bonuses against enemies with Fully Broken Armour do not apply the effect.
+ if(text==='이 무기로 명중 시 꿰뚫기 #회 유발'&&weapons.has(item.group)&&!item.stats.includes('물리 피해 없음')){
+  return grants('impale','impaleWeapon',s=>physical(s)&&canImpale(s))
+ }
+ if(text==='이 무기로 명중 시 동결된 적을 #번 꿰뚫음'&&weapons.has(item.group)&&
+    item.stats.includes('꿰뚫기 강도 판정 시 냉기 피해를 물리 피해인 것처럼 간주')){
+  return grants('impale','impaleFrozen',s=>attack(s)&&canImpale(s))
+ }
+ if(text==='치명타 명중이 #회 꿰뚫음'){
+  return grants('impale','impaleCrit',s=>criticalHit(s)&&canImpale(s)&&
+    (physical(s)||!weapons.has(item.group)&&spell(s)&&s.damage.base.phys))
+ }
+ if(weapons.has(item.group)&&(text==='명중 시 방어구 # 파괴'||text==='이 무기 명중으로 준 피해의 #%와 동일한 방어구 파괴')){
+  return grants('armour-break','breakWeapon',s=>attack(s)&&canBreakArmour(s))
+ }
+ if(text==='치명타 명중 시 방어구 # 파괴'){
+  return grants('armour-break','breakCrit',s=>criticalHit(s)&&canBreakArmour(s)&&(!weapons.has(item.group)||attack(s)))
+ }
+ const playerHit=s=>attack(s)||(!weapons.has(item.group)&&spell(s)&&!tagged(s,'소환수'))
+ if(text==='이 무기로 주는 모든 피해가 전기 처형 축적')
+  return grants('electrocute','ailment',s=>attack(s)&&!fact(s,/cannot.*electrocut/i))
+ if(text==='명중의 번개 피해가 전기 처형 축적에 반영'||text==='명중의 카오스 피해가 전기 처형 축적에도 반영')
+  return grants('electrocute','ailment',s=>playerHit(s)&&tagged(s,text.includes('번개')?'번개':'카오스')&&!fact(s,/cannot.*electrocut/i))
+ if(text==='이 무기로 명중한 모든 피해가 고정 축적에 반영'||text==='물리 피해가 고정 유발')
+  return grants('pin','ailment',s=>(text.startsWith('물리')?physical(s):attack(s))&&!fact(s,/cannot.*\bpin\b/i))
+ if(text==='이 무기로 명중한 모든 피해가 냉각 강도에 반영')
+  return grants('chill','ailment',s=>attack(s)&&!fact(s,/cannot.*chill/i))
+ if(text==='명중 시 혼미')return grants('daze','ailment',s=>playerHit(s)&&!fact(s,/cannot.*daze/i))
+ if(text==='명중 시 격노 # 획득')return grants('rage','onHit',playerHit)
+ if(text==='직접 사용하는 강타 스킬이 추가 여진 유발')
+  return grants('aftershock','onHit',s=>attack(s)&&tagged(s,'강타')&&!tagged(s,'발동')&&!fact(s,/cannot.*aftershock/i))
  if(/^징표 스킬 제한 \+#$|^플레이어의 징표 스킬의 효과 #% 증가$/.test(text)){
   return conditional('mark',s=>tagged(s,'징표')&&fact(s,/Limit \d+ Marked target/i))
  }
@@ -123,30 +172,30 @@ function link(item,line,skills){
   return conditional('flask',bow)
  }
  if(/^(플레이어가 유발하는 중독의 강도 #% 증가|중독 지속시간 #% 증가|대상이 동시에 영향을 받을 수 있는 플레이어의 중독 효과 개수 \+#|대상을 중독시킬 때 대상 실명)$/.test(text)){
-  return conditional('poison',s=>!tagged(s,'소환수')&&!fact(s,/cannot.*poison/i)&&
+  return grants(text==='대상을 중독시킬 때 대상 실명'?'blind':'','poison',s=>!tagged(s,'소환수')&&!fact(s,/cannot.*poison/i)&&
     fact(s,/chance to poison on hit|poisons targets|inflicts (?:necrotic )?poison on/i))
  }
  if(/^(공격 )?명중 시 #%의 확률로 중독 유발$|^이 무기로 명중 시 항상 중독 유발$|^주문 피해 명중 시 #%의 확률로 중독 유발$/.test(text)){
   const attacks=text.startsWith('공격')||text.startsWith('이 무기')
-  return conditional('poisonHit',s=>!fact(s,/cannot.*poison/i)&&(
+  return grants('poison','poisonHit',s=>!fact(s,/cannot.*poison/i)&&(
    (!attacks&&!weapons.has(item.group)&&spell(s)&&(tagged(s,'물리')||tagged(s,'카오스')))||
    (!text.startsWith('주문')&&attack(s)&&(tagged(s,'카오스')||physical(s)&&!item.stats.includes('물리 피해 없음')))))
  }
  if(/^(?:(왼쪽|오른쪽) 반지 슬롯: )?주문의 투사체(가 갈라짐| (연쇄|갈라짐|관통) 불가| 연쇄 \+#회)$/.test(text)){
   const restriction=text.includes('연쇄')?/cannot.*chain/i:text.includes('갈라')?/cannot.*fork/i:/cannot.*pierce/i
-  return conditional('spellProjectile',s=>spell(s)&&tagged(s,'투사체')&&!fact(s,restriction))
+  return grants(text.includes('연쇄')?'chain':'fork','spellProjectile',s=>spell(s)&&tagged(s,'투사체')&&!fact(s,restriction))
  }
  if(/^투사체가 대상 \+#개를 향해 분할$|^화살이 갈라짐$/.test(text)){
   const restriction=text.includes('분할')?/cannot.*split/i:/cannot.*fork/i
-  return conditional('projectile',s=>bow(s)&&!fact(s,restriction)&&!fact(s,/Maximum \d+ arrow rain/i))
+  return grants(text==='화살이 갈라짐'?'fork':'','projectile',s=>bow(s)&&!fact(s,restriction)&&!fact(s,/Maximum \d+ arrow rain/i))
  }
  if(/^이 무기 사용 시 근접 타격 범위 #% 증가$/.test(text)){
   return direct('range',s=>attack(s)&&tagged(s,'근접')&&tagged(s,'타격'))
  }
  if(/^물리 공격 피해의 #%를 (생명력으로|마나로) 흡수$/.test(text)&&!item.stats.includes('물리 피해 없음')){
-  return conditional('leech',physical)
+  return grants(text.includes('생명력')?'life-leech':'mana-leech','leech',physical)
  }
- if(/^주문 피해의 #%를 생명력으로 흡수$/.test(text))return conditional('leech',spell)
+ if(/^주문 피해의 #%를 생명력으로 흡수$/.test(text))return grants('life-leech','leech',spell)
  if(/^(?:이 무기로 공격 시 )?물리 피해의 #%를 (?:각 원소의 추가|추가 (?:화염|냉기|번개|카오스)) 피해로 획득$|^공격이 물리 피해의 #%를 카오스 피해로 획득$/.test(text)){
   return conditional('extra',physical)
  }
@@ -154,12 +203,12 @@ function link(item,line,skills){
   return conditional('extra',s=>attack(s)||(!text.startsWith('공격이')&&!weapons.has(item.group)&&spell(s)))
  }
  if(text==='이 무기로 명중한 모든 피해가 동결 축적에 반영'){
-  return conditional('ailment',s=>attack(s)&&!fact(s,/cannot.*freeze/i))
+  return grants('freeze','ailment',s=>attack(s)&&!fact(s,/cannot.*freeze/i))
  }
  for(const [pattern,type,excluded] of ailments){
   if(!pattern.test(text))continue
   const added=item.stats.some(line=>line.startsWith(type+' 피해 ')&&line.endsWith(' 추가'))
-  return conditional('ailment',s=>{
+  return grants(text.includes('출혈 유발')?'bleed':'','ailment',s=>{
    if(fact(s,excluded))return false
    if(!weapons.has(item.group)&&spell(s))return tagged(s,type)
    if(type==='물리')return physical(s)&&!item.stats.includes('물리 피해 없음')
@@ -191,10 +240,10 @@ function link(item,line,skills){
   return conditional('projectile',s=>tagged(s,'투사체')&&(attack(s)||(!weapons.has(item.group)&&spell(s)))&&!fact(s,/projectile speed cannot be modified/i))
  }
  if(/^투사체 공격 시 (#% 확률로 연쇄|#회 추가 연쇄)$/.test(text)){
-  return conditional('projectile',s=>attack(s)&&tagged(s,'투사체')&&!fact(s,/cannot.*chain/i))
+  return grants('chain','projectile',s=>attack(s)&&tagged(s,'투사체')&&!fact(s,/cannot.*chain/i))
  }
  if(/^(대상을 관통할 초과 확률 \+#%|공격 투사체가 #번 이상 관통하면 돌아옴|투사체가 관통한 횟수 하나당 (해당 투사체의 명중 피해|치명타 명중 확률) #% 증가)$/.test(text)){
-  return conditional('projectile',s=>attack(s)&&tagged(s,'투사체')&&!fact(s,/cannot.*pierce/i))
+  return grants(text.startsWith('대상을 관통할')?'pierce':'','projectile',s=>attack(s)&&tagged(s,'투사체')&&!fact(s,/cannot.*pierce/i))
  }
  if(/^주문 피해 #% (증가|감소|증폭|감폭)$/.test(text))return direct('spell',spell)
  if(/^시전 속도 #% (증가|감소)$/.test(text))return direct('cast',s=>spell(s)&&s.damage.castMS&&!tagged(s,'발동')&&!fact(s,/cast speed cannot be modified/i))

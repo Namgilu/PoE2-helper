@@ -11,6 +11,48 @@ const links=id=>uniqueSkillLinks(data,items.find(x=>x.id===id))
 const has=(row,id)=>row.skills.some(s=>s.id===id)
 const one=(group,line,flags={})=>uniqueSkillLinks(data,{group,stats:[line],...flags})[0]
 
+test('Impale on hit respects weapons, Frozen targets, critical hits and Cannot Impale',()=>{
+ const dagger=links('Belmunds_Bane').find(r=>r.line.includes('꿰뚫기 5회'))
+ const frozen=links('Winters_Bite').find(r=>r.line.includes('동결된 적'))
+ for(const row of [dagger,frozen]){
+  assert.equal(row.kind,'conditional')
+  assert.ok(has(row,'Ethereal_Knives')&&has(row,'Whirling_Blades'))
+  assert.ok(!has(row,'Blade_Vortex')&&!has(row,'Cluster_Trap')&&!has(row,'Bonestorm'))
+  assert.ok(row.skills.every(s=>s.groups.includes('단검 및 덫')&&s.damage?.weapon?.length))
+ }
+ assert.match(frozen.reason,/동결된 적.*냉기 피해/)
+ assert.match(messages[frozen.reason],/Frozen.*Cold damage/)
+ const crit=links('Dreadfist').find(r=>r.line.includes('꿰뚫음'))
+ assert.match(crit.reason,/치명타/)
+ assert.ok(has(crit,'Bonestorm')&&has(crit,'Whirling_Blades'))
+ assert.ok(!has(crit,'Blade_Vortex')&&!has(crit,'Lightning_Rod')&&!has(crit,'Spark'))
+})
+
+test('Armour Break distinguishes weapon hits from critical hits with attacks or spells',()=>{
+ const sword=links('Elysium').find(r=>r.line.includes('명중 시 방어구'))
+ const mace=links('Sculpted_Suffering').find(r=>r.line.includes('이 무기 명중'))
+ const crit=links('The_Honoured_Dead').find(r=>r.line.includes('치명타 명중 시'))
+ for(const row of [sword,mace,crit])assert.equal(row.kind,'conditional')
+ assert.ok(has(sword,'Perforate')&&!has(sword,'Armour_Breaker')&&!has(sword,'Spark'))
+ assert.ok(has(mace,'Armour_Breaker')&&!has(mace,'Perforate')&&!has(mace,'Spark'))
+ assert.match(crit.reason,/치명타/)
+ assert.ok(has(crit,'Armour_Breaker')&&has(crit,'Spark')&&!has(crit,'Raise_Zombie'))
+ const skill=data.skills.find(s=>s.id==='Bonestorm')
+ for(const line of [crit.line,'치명타 명중이 1회 꿰뚫음']){
+  const skills=[{...skill,staticLines:['Cannot deal Critical Hits']}]
+  assert.deepEqual(uniqueSkillLinks({skills},{group:'장갑',stats:[line]})[0].skills,[])
+ }
+})
+
+test('incidental Impale or Armour Break references do not imply infliction',()=>{
+ for(const id of ['Penance','Ironbound','The_Celestial_Brace','Pledge_of_Absolution','Empires_Grasp','Brutus_Lead_Sprinkler']){
+  const rows=links(id).filter(r=>/꿰뚫|방어구.*파괴|파괴.*방어구/.test(r.line))
+  assert.ok(rows.length>0&&rows.every(r=>!r.skills.length),id)
+ }
+ assert.equal(one('장갑','치명타 명중이 1회 관통함').kind,'unknown')
+ assert.equal(one('장갑','피격 시 플레이어의 방어구 200 파괴').kind,'unknown')
+})
+
 test('bow modifiers distinguish poison, marks, repeats and rain effects',()=>{
  const poison=links('Murkshaft').find(l=>l.line.includes('중독의 강도'))
  assert.ok(has(poison,'Toxic_Domain')&&has(poison,'Gas_Arrow')&&!has(poison,'Lightning_Arrow'))

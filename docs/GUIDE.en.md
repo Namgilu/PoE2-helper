@@ -1,6 +1,6 @@
 [← README](../README.en.md) · [한국어](GUIDE.ko.md) · **English**
 
-# Exile Guide 0.11.0 · Player guide
+# Exile Guide 0.12.0 · Player guide
 
 Pick a skill, find out what makes it stronger, then test one change at a time. You can do the entire walkthrough offline without an AI account. Use the globe menu at the top right to switch to **English**.
 
@@ -16,6 +16,25 @@ On the **Build Guide** home screen, choose **Find builds by unique item**, **Fin
 2. Check whether the gem inflicts Bleeding itself. Conditional picks may need Physical hit damage and a separate source of chance to inflict Bleeding. If there are no matches, remove a tag or unlock the item.
 3. Pick a skill and class. You can also select an Ascendancy. Preview support gems, passive candidates, modifiers by slot and unique items.
 4. **Apply build** sets the selected class and main gem and returns supports to automatic selection. **Mapping** and **Boss fights** share the locked item and tags. Enter actual item rolls separately in [DPS check](#dps). Your in-game gear and passives stay unchanged.
+
+**When combining Impale and Armour Break**, select a result to check its requirements. For example, use another skill to fully break the enemy’s Armour before firing **High Velocity Rounds** to gain its additional effect. To Impale on hit, manually socket **Impale** support. The planner leaves this support out of automatic picks because it prevents the supported attack from extracting Impales.
+
+### Read the tag results
+
+Expand or collapse any of the eight categories. **Search tags** checks all 79 filters in English and Korean. For example, “Armour Break” and “방어구파괴” find the same tag. Select × next to a chosen tag to remove just that filter.
+
+| Label | Example |
+| --- | --- |
+| Gem tag | **Buff** includes **Emergency Reload**. The label comes from the gem itself. |
+| Direct effect | **Incinerate** uses stored Fuel to Ignite enemies. Check the skill description for its resource requirements. |
+| Conditional effect | **Spiral Volley** chains to other targets when it consumes a Frenzy Charge. |
+| Uses an existing effect | **Fragmentation Rounds** consumes Freeze to cause a shrapnel explosion. Freeze the target first. |
+| From gear | Pin **Sculpted Suffering** and select **Armour Break**. **Earthquake** qualifies because hits with that weapon break Armour. |
+| From a support gem | Read which support enables the effect. Check warnings about sockets, tiers and manual selection. |
+
+Results match every selected tag. The effects may require different setups. For instance, the **Pin** support prevents Stun buildup on **Flash Grenade**. Look for conflict warnings before applying a build. Selecting a tag alone does not change DPS.
+
+The app checks skill gem tags at startup and after applying new catalog data. Select **Check tags** to see missing labels and affected gems. Select an unlisted tag to look it up in the Database. New mechanics mentioned only in descriptions and numerical balance changes still need separate review.
 
 <a id="build"></a>
 

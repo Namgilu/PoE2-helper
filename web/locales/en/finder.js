@@ -1,4 +1,6 @@
 export const messages={
+ '선택한 효과에 필요한 보조 젬이 서로 충돌하거나 다른 효과를 막습니다. 태그를 하나씩 비교해 보세요.':'The required supports conflict with each other or prevent another selected effect. Compare one tag at a time.',
+ '필요한 보조 젬 중 자동 추천에 없는 젬이 있습니다. 보조 홈, 등급과 수동 연결 조건을 확인하세요.':'Some required supports are missing from automatic picks. Check socket count, tier and manual support choices.',
  '고유 아이템으로 빌드 찾기':'Find builds by unique item',
  '스킬 젬으로 빌드 찾기':'Find builds by skill gem',
  '태그로 빌드 찾기':'Find builds by tag',
@@ -12,6 +14,10 @@ export const messages={
  '현재 조건에 맞는 후보가 없습니다.':'No candidates match your current setup.',
  '후보 더 보기':'Show more','직업 자동 추천':'Suggest a class',
  '고정할 아이템':'Item to pin','태그 조합':'Combine tags','모든 효과':'All effects',
+ '태그 검색':'Search tags','태그 검색어 지우기':'Clear tag search','선택 해제':'Deselect',
+ '태그 분류':'Tag categories','일치하는 태그가 없습니다.':'No matching tags.',
+ '직접 유발':'Direct effect','조건부 유발':'Conditional effect','기존 효과 활용':'Uses an existing effect',
+ '장비 연계':'From gear','보조 젬 연계':'From a support gem','젬 분류':'Gem tag',
  '모든 태그에 맞는 젬 중 선택한 직업에 어울리는 젬을 먼저 보여줍니다.':'Gems must match every tag. Your class affects their order.',
  '워리어 + 출혈 예시':'Warrior + Bleeding example',
  '이름 또는 옵션 검색':'Name or modifier','스킬 젬 이름 검색':'Skill gem name','빌드 후보 검색':'Search build candidates',
